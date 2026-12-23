@@ -1,0 +1,356 @@
+// The camera page: pictures come in, cars with names come out, and the order they pass in goes to
+// the predictions.
+import { Standings, TimingLine } from "./follow.js";
+
+const $ = (id) => document.getElementById(id);
+const HEIR = { sauber: "audi", alphatauri: "rb", alfa: "sauber" };    // teams that changed their name
+const state = { app: null, worker: null, busy: false, cars: [], size: [16, 9], line: [[0.5, 0.12], [0.5, 0.92]], source: null, id: 0, id2: 0 };
+
+export function setupCamera(tools) {
+  state.tools = tools;
+  $("use-camera").onclick = useCamera;
+  $("open-file").onchange = (e) => { const file = e.target.files[0]; if (file) openFile(file); e.target.value = ""; };
+  $("film-pause").onclick = () => ($("film").paused ? $("film").play() : $("film").pause());
+  $("film").onpause = $("film").onplay = () => { $("film-pause").textContent = $("film").paused ? "Go on" : "Pause"; };
+  $("at-lap").oninput = showChances;
+  $("ask").onsubmit = (e) => { e.preventDefault(); ask($("question").value.trim() || $("question").placeholder); };
+  $("read-numbers").onclick = readNumbers;
+  setupLine();
+  setupDrop();
+  new ResizeObserver(draw).observe($("view"));
+  // Without trained layers there is nothing to show (they come from vision/learn.py).
+  fetch("models/camera.json", { method: "HEAD" }).then((a) => {
+    $("camera").hidden = $("credits").hidden = !a.ok;
+    document.querySelector('nav a[href="#camera"]').hidden = !a.ok;
+  });
+  fetch("samples/samples.json").then((a) => a.json()).then(showSamples).catch(() => {});
+}
+
+// Called when another race is chosen: other drivers, other chances.
+export function raceChanged() {
+  resetTiming();
+  showCars();
+}
+
+function showSamples(samples) {
+  $("samples").replaceChildren(...samples.map((s) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.innerHTML = `<img src="samples/${s.file}" alt="${s.alt}" loading="lazy" width="160" height="100">`;
+    button.onclick = async () => {
+      stopFilm();
+      $("view-credit").innerHTML = `Photo: <a href="${s.page}">${s.author}</a>, ${s.licence}`;
+      showPhoto(await createImageBitmap(await (await fetch(`samples/${s.file}`)).blob()));
+      $("view").scrollIntoView({ block: "nearest" });
+    };
+    return button;
+  }));
+}
+
+// --- Where pictures come from ---
+async function openFile(file) {
+  stopFilm();
+  $("view-credit").textContent = "";
+  if (file.type.startsWith("image/")) {
+    try { return showPhoto(await createImageBitmap(file)); } catch { return note("This picture could not be opened. Try a JPEG or PNG file."); }
+  }
+  const film = $("film");
+  film.onerror = () => note("This browser can't play that video. An MP4 file works almost everywhere.");
+  film.src = state.url = URL.createObjectURL(file);
+  startFilm("file");
+}
+
+async function useCamera() {
+  stopFilm();
+  $("view-credit").textContent = "";
+  try {
+    $("film").srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1280 } } });
+  } catch { return note("The camera is not available. Allow it in your browser's settings for this page, then try again."); }
+  startFilm("camera");
+}
+
+function stopFilm() {
+  const film = $("film");
+  state.source = null;
+  film.onerror = null;
+  film.pause();
+  film.srcObject?.getTracks().forEach((t) => t.stop());
+  film.srcObject = null;
+  if (film.hasAttribute("src")) { film.removeAttribute("src"); film.load(); }
+  if (state.url) { URL.revokeObjectURL(state.url); state.url = null; }
+  film.hidden = $("handles").hidden = $("film-pause").hidden = true;
+  $("passed").hidden = $("ask").hidden = true;
+  state.worker?.postMessage({ kind: "restart" });
+}
+
+function worker() {
+  if (state.worker) return state.worker;
+  state.worker = new Worker("vision.js", { type: "module" });
+  state.worker.onmessage = ({ data }) => {
+    if (data.kind === "loading") return note(data.text && `${data.text}${data.part ? ` ${Math.round(100 * data.part)}%` : ""}…`);
+    if (data.id !== state.id) { state.busy = false; return; }          // an answer for an older picture
+    state.busy = false;
+    if (data.kind === "failed") return note(`The cars could not be looked for: ${data.text}. Check your connection and try again.`);
+    seen(data);
+  };
+  state.worker.onerror = () => note("This browser can't run the networks. A current Chrome, Edge, Firefox or Safari can.");
+  return state.worker;
+}
+
+const note = (text) => { $("view-note").textContent = text || ""; $("view-note").hidden = !text; };
+
+function showPhoto(image) {
+  state.size = [image.width, image.height]; state.cars = []; state.source = "photo";
+  const canvas = $("picture");
+  [canvas.width, canvas.height] = state.size;
+  canvas.getContext("2d").drawImage(image, 0, 0);
+  canvas.hidden = false;
+  draw();
+  note("Looking for cars…");
+  worker().postMessage({ kind: "photo", id: ++state.id, image }, [image]);
+}
+
+function startFilm(source) {
+  const film = $("film");
+  state.source = source; state.id++; state.busy = false; state.cars = []; state.pace = null;
+  film.hidden = $("handles").hidden = $("film-pause").hidden = false;
+  $("picture").hidden = true;
+  $("passed").hidden = false;
+  resetTiming();
+  note("Starting…");
+  film.onloadedmetadata = () => { state.size = [film.videoWidth, film.videoHeight]; draw(); };
+  film.play().catch(() => note("Press “Go on” to start the video."));
+  const next = (now, frame) => {
+    if (state.source !== source) return;
+    const time = source === "camera" ? now / 1000 : frame?.mediaTime ?? film.currentTime;
+    if (!state.busy && film.videoWidth) {
+      state.busy = true;
+      const id = state.id, scale = Math.min(1, 1280 / film.videoWidth);
+      createImageBitmap(film, { resizeWidth: Math.round(film.videoWidth * scale), resizeHeight: Math.round(film.videoHeight * scale) })
+        .then((image) => worker().postMessage({ kind: "film", id, time, image }, [image]), () => { state.busy = false; });
+    }
+    ask();
+  };
+  const ask = () => (film.requestVideoFrameCallback ? film.requestVideoFrameCallback(next) : requestAnimationFrame((t) => next(t)));
+  ask();
+}
+
+// --- What the networks saw ---
+function seen({ cars, took, engine, size, time }) {
+  const [w, h] = size;
+  state.cars = cars.map((c) => ({ ...c, box: [c.box[0] / w, c.box[1] / h, c.box[2] / w, c.box[3] / h] }));
+  if (state.source === "file") {
+    // A video can wait. It plays as slowly as needed to look at about 15 pictures of each second.
+    state.pace = state.pace ? 0.8 * state.pace + 0.2 * took : took;
+    $("film").playbackRate = Math.min(1, Math.max(0.1, 66 / state.pace));
+  }
+  if (state.source === "photo") note(cars.length ? "" : "No Formula 1 car found. Try a picture in which a car is larger.");
+  else {
+    note("");
+    const live = state.cars.map((c) => ({ ...c, id: c.id, box: c.box }));
+    for (const [car, when] of state.timing.update(live, time)) passed(car, when);
+  }
+  $("ask").hidden = false;
+  $("view-note").title = `${Math.round(took)} ms on the ${engine}`;
+  draw();
+  showCars(took);
+}
+
+const teamOf = (d) => HEIR[d.team] || d.team;
+const drivers = () => state.tools.site()?.race.drivers || [];
+
+// The two drivers of the team in the chosen race, the likelier one first.
+function candidates(car) {
+  return drivers().filter((d) => teamOf(d) === car.team).map((d) => ({ ...d, chance: car.drivers[d.name] ?? 0.5 })).sort((a, b) => b.chance - a.chance);
+}
+
+function showCars() {
+  if (!state.source) return;
+  const box = $("cars");
+  if (!state.cars.length) { box.innerHTML = `<p class="empty">${state.source === "photo" ? "" : "No car in the picture right now."}</p>`; return; }
+  const cars = [...state.cars].sort((a, b) => (b.box[2] - b.box[0]) - (a.box[2] - a.box[0])).slice(0, 6);
+  box.replaceChildren(...cars.map((car) => {
+    const people = candidates(car), row = document.createElement("div");
+    row.className = "car";
+    row.style.setProperty("--c", people[0]?.colour || "var(--quiet)");
+    row.innerHTML = `<b>${people[0]?.teamName || state.tools.teamName(car.team)}</b><span>${Math.round(100 * car.sure)}% sure</span>`;
+    const plan = document.createElement("p");
+    if (!people.length) plan.textContent = "This team is not in the chosen race.";
+    for (const d of people) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = `${d.last} ${Math.round(100 * d.chance)}%`;
+      button.title = `Plan the race of ${d.first} ${d.last}`;
+      button.onclick = () => state.tools.choose(d.name);
+      plan.append(button);
+    }
+    row.append(plan);
+    return row;
+  }));
+}
+
+// --- Asking the language model ---
+const reply = (text, isAnswer) => { $("reply").textContent = text; $("reply").className = isAnswer ? "answer" : ""; };
+
+function askModel(kind, image, question, onPart) {
+  if (!state.asker) {
+    state.asker = new Worker("ask.js", { type: "module" });
+    state.waiting = new Map();
+    state.asker.onmessage = ({ data }) => {
+      if (data.kind === "loading") return reply(`Loading the language model: ${Math.round(data.done / 1e6)} of ${Math.round(data.total / 1e6)} MB…`);
+      const one = state.waiting.get(data.id);
+      if (data.kind === "part") return one?.onPart?.(data.part);
+      state.waiting.delete(data.id);
+      data.kind === "answer" ? one?.done(data.text) : one?.fail(new Error(data.text));
+    };
+  }
+  reply("The language model is looking…");
+  const id = ++state.id2;
+  return new Promise((done, fail) => { state.waiting.set(id, { done, fail, onPart }); state.asker.postMessage({ kind, id, image, question }, [image]); });
+}
+
+// The whole picture, or one car of it with a small margin.
+function cut([x1, y1, x2, y2] = [0, 0, 1, 1]) {
+  const source = state.source === "photo" ? $("picture") : $("film"), [w, h] = state.size;
+  const left = Math.max(0, x1 - 0.02), top = Math.max(0, y1 - 0.02);
+  return createImageBitmap(source, left * w, top * h, Math.max(8, (Math.min(1, x2 + 0.02) - left) * w), Math.max(8, (Math.min(1, y2 + 0.02) - top) * h));
+}
+
+async function withModel(job) {
+  const buttons = $("ask").querySelectorAll("button");
+  if (state.source === "file") $("film").pause();
+  buttons.forEach((b) => (b.disabled = true));
+  try { await job(); } catch (error) { reply(`That did not work: ${error.message}.`); }
+  buttons.forEach((b) => (b.disabled = false));
+}
+
+const ask = (question) => withModel(async () => {
+  const cars = [...state.cars].sort((a, b) => a.box[0] - b.box[0]).map((c) => candidates(c)[0]?.teamName || state.tools.teamName(c.team));
+  const known = cars.length ? `Formula 1 cars in this picture, from left to right: ${cars.join(", ")}. These names are right.\n` : "";
+  let text = "";
+  const whole = await askModel("ask", await cut(), `${known}${question}\nAnswer in one or two short sentences. Say so if the picture does not show it.`, (part) => reply((text += part), true));
+  reply(whole, true);
+});
+
+// Of the team's two numbers, the one with more of the digits that were read.
+export function whoseNumber(read, people) {
+  const digits = (read.match(/\d+/) || [""])[0];
+  const fit = (n) => (n === digits ? 3 : [...digits].filter((c, i) => n[i] === c || (n.length !== digits.length && n.includes(c))).length);
+  const scores = people.map((d) => fit(String(d.number)));
+  const best = Math.max(...scores);
+  return best > 0 && scores.filter((s) => s === best).length === 1 ? people[scores.indexOf(best)] : null;
+}
+
+const readNumbers = () => withModel(async () => {
+  const said = [];
+  for (const car of state.cars.filter((c) => candidates(c).length > 1).slice(0, 5)) {
+    const read = await askModel("number", await cut(car.box), "What number is on the car? Give only the number.");
+    const people = candidates(car), d = whoseNumber(read, people);
+    if (!d) { said.push(`${people[0].teamName}: no clear number`); continue; }
+    car.drivers = Object.fromEntries(people.map((p) => [p.name, p.name === d.name ? 0.95 : 0.05]));
+    said.push(`${d.number} is ${d.last}`);
+  }
+  reply(said.length ? `${said.join(". ")}.` : "There is no car with two possible drivers in the picture.", true);
+  draw(); showCars();
+});
+
+// --- Timing ---
+function resetTiming() {
+  state.timing = new TimingLine(...state.line);
+  state.standings = new Standings(drivers().map((d) => [d.name, teamOf(d)]));
+  state.passings = [];
+  $("passings").innerHTML = `<li class="empty">No car has crossed the yellow line yet. Drag its ends to where the cars pass.</li>`;
+  const total = state.tools.site()?.race.total || 50;
+  $("at-lap").max = total - 1; $("at-lap").value = Math.round(total / 2);
+  $("order-chances").replaceChildren();
+  $("at-lap-text").textContent = $("at-lap").value;
+}
+
+function passed(car, when) {
+  const name = state.standings.add(car.team, when, car.drivers), d = drivers().find((x) => x.name === name);
+  if (!d) return;
+  const last = state.passings.at(-1);
+  state.passings.push({ d, when });
+  if (state.passings.length === 1) $("passings").replaceChildren();
+  $("passings").insertAdjacentHTML("beforeend", `<li style="--c:${d.colour}"><b>${d.code}</b><span>${last ? `+${(when - last.when).toFixed(2)} s` : "first"}</span></li>`);
+  $("passings").scrollTop = 1e6;
+  showChances();
+}
+
+function showChances() {
+  const lap = +$("at-lap").value;
+  $("at-lap-text").textContent = lap;
+  if (!state.passings.length) return;
+  const order = state.standings.order().filter((r) => r.laps).map((r) => r.name);
+  const rows = state.tools.chances(order, lap).slice(0, 5);
+  $("order-chances").innerHTML = rows.map(({ d, win }) => `<div class="chance" style="--c:${d.colour};--w:${Math.max(1, 100 * win)}%"><span>${d.last}</span><i></i><b>${state.tools.percent(win)}</b></div>`).join("");
+}
+
+// --- Drawing over the picture ---
+function frameOf() {                                             // where the picture lies inside the view
+  const { clientWidth: W, clientHeight: H } = $("view"), [w, h] = state.size, s = Math.min(W / w, H / h);
+  return { x: (W - w * s) / 2, y: (H - h * s) / 2, w: w * s, h: h * s };
+}
+
+function draw() {
+  const canvas = $("marks"), view = $("view"), f = frameOf(), sharp = devicePixelRatio || 1;
+  canvas.width = view.clientWidth * sharp; canvas.height = view.clientHeight * sharp;
+  const c = canvas.getContext("2d");
+  c.scale(sharp, sharp);
+  if (state.source && state.source !== "photo") {
+    const [a, b] = state.line.map(([x, y]) => [f.x + x * f.w, f.y + y * f.h]);
+    c.strokeStyle = "#f2c200"; c.lineWidth = 3; c.setLineDash([10, 7]);
+    c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); c.setLineDash([]);
+    [...$("handles").children].forEach((el, i) => { const p = [a, b][i]; el.style.left = `${p[0]}px`; el.style.top = `${p[1]}px`; });
+  }
+  c.font = "700 15px Archivo, sans-serif"; c.textBaseline = "middle";
+  for (const car of state.cars) {
+    const [d] = candidates(car), colour = d?.colour || "#dde2e6";
+    const x = f.x + car.box[0] * f.w, y = f.y + car.box[1] * f.h, w = (car.box[2] - car.box[0]) * f.w, h = (car.box[3] - car.box[1]) * f.h;
+    corners(c, x, y, w, h, colour);
+    const text = d && d.chance > 0.65 ? d.code : d ? d.teamName : state.tools.teamName(car.team), wide = c.measureText(text).width + 24;
+    const ty = y > 30 ? y - 28 : y + 4;
+    c.fillStyle = "#14191e"; c.fillRect(x, ty, wide, 24);
+    c.fillStyle = colour; c.fillRect(x, ty, 5, 24);
+    c.fillStyle = "#fff"; c.fillText(text, x + 14, ty + 13);
+  }
+}
+
+function corners(c, x, y, w, h, colour) {
+  const l = Math.min(26, w / 3, h / 3);
+  for (const [style, width] of [["#14191e", 6], [colour, 3]]) {
+    c.strokeStyle = style; c.lineWidth = width; c.lineCap = "square"; c.beginPath();
+    for (const [px, py, sx, sy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x + w, y + h, -1, -1], [x, y + h, 1, -1]]) {
+      c.moveTo(px + sx * l, py); c.lineTo(px, py); c.lineTo(px, py + sy * l);
+    }
+    c.stroke();
+  }
+}
+
+function setupLine() {
+  [...$("handles").children].forEach((handle, i) => {
+    const place = (x, y) => {
+      state.line[i] = [Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y))];
+      state.timing = new TimingLine(...state.line);
+      draw();
+    };
+    handle.onpointerdown = (e) => {
+      e.preventDefault(); handle.setPointerCapture(e.pointerId);
+      const r = $("view").getBoundingClientRect(), f = frameOf();
+      handle.onpointermove = (e) => place((e.clientX - r.left - f.x) / f.w, (e.clientY - r.top - f.y) / f.h);
+    };
+    handle.onpointerup = handle.onpointercancel = () => { handle.onpointermove = null; };
+    handle.onkeydown = (e) => {
+      const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key] || [];
+      if (dx === undefined) return;
+      e.preventDefault(); place(state.line[i][0] + dx * 0.01, state.line[i][1] + dy * 0.01);
+    };
+  });
+}
+
+function setupDrop() {
+  const view = $("view");
+  view.ondragover = (e) => { e.preventDefault(); view.classList.add("over"); };
+  view.ondragleave = () => view.classList.remove("over");
+  view.ondrop = (e) => { e.preventDefault(); view.classList.remove("over"); if (e.dataTransfer.files[0]) openFile(e.dataTransfer.files[0]); };
+}

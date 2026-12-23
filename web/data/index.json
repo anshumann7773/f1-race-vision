@@ -1,0 +1,324 @@
+[
+ {
+  "id": 202501,
+  "name": "Australian Grand Prix",
+  "date": "2025-03-16",
+  "wet": 0.78,
+  "place": "Melbourne"
+ },
+ {
+  "id": 202502,
+  "name": "Chinese Grand Prix",
+  "date": "2025-03-23",
+  "wet": 0.0,
+  "place": "Shanghai"
+ },
+ {
+  "id": 202503,
+  "name": "Japanese Grand Prix",
+  "date": "2025-04-06",
+  "wet": 0.0,
+  "place": "Suzuka"
+ },
+ {
+  "id": 202504,
+  "name": "Bahrain Grand Prix",
+  "date": "2025-04-13",
+  "wet": 0.0,
+  "place": "Sakhir"
+ },
+ {
+  "id": 202505,
+  "name": "Saudi Arabian Grand Prix",
+  "date": "2025-04-20",
+  "wet": 0.0,
+  "place": "Jeddah"
+ },
+ {
+  "id": 202507,
+  "name": "Emilia Romagna Grand Prix",
+  "date": "2025-05-18",
+  "wet": 0.0,
+  "place": "Imola"
+ },
+ {
+  "id": 202508,
+  "name": "Monaco Grand Prix",
+  "date": "2025-05-25",
+  "wet": 0.0,
+  "place": "Monaco"
+ },
+ {
+  "id": 202509,
+  "name": "Spanish Grand Prix",
+  "date": "2025-06-01",
+  "wet": 0.0,
+  "place": "Barcelona"
+ },
+ {
+  "id": 202510,
+  "name": "Canadian Grand Prix",
+  "date": "2025-06-15",
+  "wet": 0.0,
+  "place": "Montr\u00e9al"
+ },
+ {
+  "id": 202511,
+  "name": "Austrian Grand Prix",
+  "date": "2025-06-29",
+  "wet": 0.0,
+  "place": "Spielberg"
+ },
+ {
+  "id": 202512,
+  "name": "British Grand Prix",
+  "date": "2025-07-06",
+  "wet": 0.74,
+  "place": "Silverstone"
+ },
+ {
+  "id": 202513,
+  "name": "Belgian Grand Prix",
+  "date": "2025-07-27",
+  "wet": 0.02,
+  "place": "Spa-Francorchamps"
+ },
+ {
+  "id": 202514,
+  "name": "Hungarian Grand Prix",
+  "date": "2025-08-03",
+  "wet": 0.0,
+  "place": "Budapest"
+ },
+ {
+  "id": 202515,
+  "name": "Dutch Grand Prix",
+  "date": "2025-08-31",
+  "wet": 0.0,
+  "place": "Zandvoort"
+ },
+ {
+  "id": 202516,
+  "name": "Italian Grand Prix",
+  "date": "2025-09-07",
+  "wet": 0.0,
+  "place": "Monza"
+ },
+ {
+  "id": 202517,
+  "name": "Azerbaijan Grand Prix",
+  "date": "2025-09-21",
+  "wet": 0.0,
+  "place": "Baku"
+ },
+ {
+  "id": 202518,
+  "name": "Singapore Grand Prix",
+  "date": "2025-10-05",
+  "wet": 0.0,
+  "place": "Marina Bay"
+ },
+ {
+  "id": 202519,
+  "name": "United States Grand Prix",
+  "date": "2025-10-19",
+  "wet": 0.0,
+  "place": "Austin"
+ },
+ {
+  "id": 202520,
+  "name": "Mexico City Grand Prix",
+  "date": "2025-10-26",
+  "wet": 0.0,
+  "place": "Mexico City"
+ },
+ {
+  "id": 202521,
+  "name": "S\u00e3o Paulo Grand Prix",
+  "date": "2025-11-09",
+  "wet": 0.0,
+  "place": "S\u00e3o Paulo"
+ },
+ {
+  "id": 202522,
+  "name": "Las Vegas Grand Prix",
+  "date": "2025-11-23",
+  "wet": 0.0,
+  "place": "Las Vegas"
+ },
+ {
+  "id": 202523,
+  "name": "Qatar Grand Prix",
+  "date": "2025-11-30",
+  "wet": 0.0,
+  "place": "Lusail"
+ },
+ {
+  "id": 202524,
+  "name": "Abu Dhabi Grand Prix",
+  "date": "2025-12-07",
+  "wet": 0.0,
+  "place": "Yas Island"
+ },
+ {
+  "id": 202601,
+  "name": "Australian Grand Prix",
+  "date": "2026-03-08",
+  "wet": 0.0,
+  "place": "Melbourne"
+ },
+ {
+  "id": 202602,
+  "name": "Chinese Grand Prix",
+  "date": "2026-03-15",
+  "wet": 0.0,
+  "place": "Shanghai"
+ },
+ {
+  "id": 202603,
+  "name": "Japanese Grand Prix",
+  "date": "2026-03-29",
+  "wet": 0.0,
+  "place": "Suzuka"
+ },
+ {
+  "id": 202604,
+  "name": "Miami Grand Prix",
+  "date": "2026-05-03",
+  "wet": 0.0,
+  "place": "Miami Gardens"
+ },
+ {
+  "id": 202605,
+  "name": "Canadian Grand Prix",
+  "date": "2026-05-24",
+  "wet": 0.01,
+  "place": "Montr\u00e9al"
+ },
+ {
+  "id": 202606,
+  "name": "Monaco Grand Prix",
+  "date": "2026-06-07",
+  "wet": 0.0,
+  "place": "Monte Carlo"
+ },
+ {
+  "id": 202607,
+  "name": "Barcelona Grand Prix",
+  "date": "2026-06-14",
+  "wet": 0.0,
+  "place": "Barcelona"
+ },
+ {
+  "id": 202608,
+  "name": "Austrian Grand Prix",
+  "date": "2026-06-28",
+  "wet": 0.0,
+  "place": "Spielberg"
+ },
+ {
+  "id": 202609,
+  "name": "British Grand Prix",
+  "date": "2026-07-05",
+  "wet": 0.0,
+  "place": "Silverstone"
+ },
+ {
+  "id": 202610,
+  "name": "Belgian Grand Prix",
+  "date": "2026-07-19",
+  "wet": 0.0,
+  "place": "Spa-Francorchamps"
+ },
+ {
+  "id": 202611,
+  "name": "Hungarian Grand Prix",
+  "date": "2026-07-26",
+  "wet": 0.0,
+  "place": "Budapest"
+ },
+ {
+  "id": 202612,
+  "name": "Dutch Grand Prix",
+  "date": "2026-08-23",
+  "wet": 0.2,
+  "place": "Zandvoort"
+ },
+ {
+  "id": 202613,
+  "name": "Italian Grand Prix",
+  "date": "2026-09-06",
+  "wet": 0.0,
+  "place": "Monza"
+ },
+ {
+  "id": 202614,
+  "name": "Spanish Grand Prix",
+  "date": "2026-09-13",
+  "wet": 0.0,
+  "place": "Madrid"
+ },
+ {
+  "id": 202615,
+  "name": "Azerbaijan Grand Prix",
+  "date": "2026-09-26",
+  "wet": 0.0,
+  "place": "Baku"
+ },
+ {
+  "id": 202616,
+  "name": "Bahrain Grand Prix in Malaysia",
+  "date": "2026-10-04",
+  "wet": 0.02,
+  "place": "Kuala Lumpur"
+ },
+ {
+  "id": 202617,
+  "name": "Singapore Grand Prix",
+  "date": "2026-10-11",
+  "wet": 0.0,
+  "place": "Marina Bay"
+ },
+ {
+  "id": 202618,
+  "name": "United States Grand Prix",
+  "date": "2026-10-25",
+  "wet": 0.0,
+  "place": "Austin"
+ },
+ {
+  "id": 202619,
+  "name": "Mexico City Grand Prix",
+  "date": "2026-11-01",
+  "wet": 0.0,
+  "place": "Mexico City"
+ },
+ {
+  "id": 202620,
+  "name": "Brazilian Grand Prix",
+  "date": "2026-11-08",
+  "wet": 0.36,
+  "place": "S\u00e3o Paulo"
+ },
+ {
+  "id": 202621,
+  "name": "Las Vegas Grand Prix",
+  "date": "2026-11-22",
+  "wet": 0.0,
+  "place": "Las Vegas"
+ },
+ {
+  "id": 202622,
+  "name": "Qatar Grand Prix",
+  "date": "2026-11-29",
+  "wet": 0.0,
+  "place": "Lusail"
+ },
+ {
+  "id": 202623,
+  "name": "Abu Dhabi Grand Prix",
+  "date": "2026-12-06",
+  "wet": 0.0,
+  "place": "Yas Marina"
+ }
+]
