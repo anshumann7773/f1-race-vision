@@ -8,6 +8,6 @@ pytest
 # only for the camera
 onnxruntime
 pillow
-scikit-learn
+scikit-learn>=1.10
 opencv-python-headless
 transformers

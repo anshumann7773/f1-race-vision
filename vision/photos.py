@@ -1,8 +1,13 @@
-"""Collects freely licensed photos of the cars from Wikimedia Commons, with their credits."""
+"""Collects freely licensed photos of the cars from Wikimedia Commons, with their credits.
+
+    python -m vision.photos 200        downloads 200 of them; Wikimedia limits how fast
+"""
 import gzip
 import json
 import random
+import sys
 import time
+from collections import Counter
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -95,15 +100,29 @@ def list_photos() -> list:
     return [p for p in found.values() if p.get("licence", "").lower().startswith(FREE)]
 
 
-def download(folder):
+def varied(photos: list) -> list:
+    """The order to download in: teams, drivers and photographers take turns, so that a part of the
+    photos is already a good mixture."""
+    photos = random.Random(0).sample(photos, len(photos))
+    teams, drivers, authors, out = Counter(), Counter(), Counter(), []
+    while photos:
+        best = min(photos, key=lambda p: (teams[p["team"]], drivers[p["team"], p["driver"]], authors[p["team"], p["author"]]))
+        photos.remove(best)
+        out.append(best)
+        teams[best["team"]] += 1
+        drivers[best["team"], best["driver"]] += 1
+        authors[best["team"], best["author"]] += 1
+    return out
+
+
+def download(folder, most: int):
     folder.mkdir(parents=True, exist_ok=True)
     index = folder / "photos.json"
     photos = json.loads(index.read_text()) if index.exists() else list_photos()
     for number, photo in enumerate(photos):
         photo["name"] = f"{photo['team']}_{number:04d}.jpg"
     index.write_text(json.dumps(photos, indent=1, ensure_ascii=False))
-    # In mixed order, so that a part of the photos already shows every car.
-    for number, photo in enumerate(random.Random(0).sample(photos, len(photos)), 1):
+    for number, photo in enumerate(varied(photos)[:most], 1):
         path = folder / photo["name"]
         if not path.exists():
             path.write_bytes(get(photo["url"]))
@@ -114,4 +133,4 @@ def download(folder):
 
 if __name__ == "__main__":
     from race.data import DATA
-    download(DATA / "photos")
+    download(DATA / "photos", int(sys.argv[1]) if len(sys.argv) > 1 else 378)

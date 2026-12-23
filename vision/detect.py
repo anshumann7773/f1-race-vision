@@ -15,12 +15,11 @@ from race.data import DATA
 HUB = "https://huggingface.co/onnx-community"
 FILES = {  # pinned to one version, so that the results stay the same
     "detector": f"{HUB}/dfine_s_obj2coco-ONNX/resolve/f69c4ca98cba7ca58aa15b3d4600867808fecf1b/onnx/model.onnx",
-    "features": f"{HUB}/dinov2-small/resolve/8b1f705a3a7f6f062f6bdd21986c1583d3ef105d/onnx/model.onnx",
+    "features": f"{HUB}/siglip2-base-patch32-256-ONNX/resolve/7efccb86b5b6601bfe9e14326e1c11b40b68d44c/onnx/vision_model_q4.onnx",
 }
 CAR, MOTORCYCLE = 2, 3
 SIDE = 640          # the detector sees the picture as a square of this size
-WIDE, HIGH = 280, 168  # the crop of a car, in multiples of 14
-MEAN, SPREAD = np.array([0.485, 0.456, 0.406], np.float32), np.array([0.229, 0.224, 0.225], np.float32)
+CROP = 256          # and the other network the cut-out car
 
 
 def network(name: str, threads: int = 0):
@@ -71,18 +70,18 @@ def crop(picture: Image.Image, box) -> np.ndarray:
     x1, y1, x2, y2 = box
     dx, dy = 0.04 * (x2 - x1), 0.04 * (y2 - y1)
     box = (max(0, x1 - dx), max(0, y1 - dy), min(picture.width, x2 + dx), min(picture.height, y2 + dy))
-    small = picture.convert("RGB").resize((WIDE, HIGH), Image.BILINEAR, box=box)
+    small = picture.convert("RGB").resize((CROP, CROP), Image.BILINEAR, box=box)
     return np.asarray(small)
 
 
 class Features:
-    """DINOv2: a network that learned to describe pictures without any labels."""
+    """SigLIP 2: a network that learned from pictures and their captions. It knows sponsors and
+    colours, so it tells liveries apart after a few examples, much better than DINOv2 did."""
 
     def __init__(self, threads: int = 0):
         self.net = network("features", threads)
 
     def __call__(self, crops: list) -> np.ndarray:
-        x = (np.stack(crops).astype(np.float32) / 255 - MEAN) / SPREAD
-        out = self.net.run(None, {"pixel_values": x.transpose(0, 3, 1, 2)})[0]
-        both = np.concatenate([out[:, 0], out[:, 1:].mean(1)], 1)
-        return both / np.linalg.norm(both, axis=1, keepdims=True)
+        x = np.stack(crops).astype(np.float32) / 127.5 - 1
+        out = self.net.run(["pooler_output"], {"pixel_values": x.transpose(0, 3, 1, 2)})[0]
+        return out / np.linalg.norm(out, axis=1, keepdims=True)

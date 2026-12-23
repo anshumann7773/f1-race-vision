@@ -27,6 +27,8 @@ def author(photo: dict) -> str:
 def samples(photos: dict):
     names = CHOSEN.read_text().split() if CHOSEN.exists() else random.Random(1).sample(sorted(photos), min(12, len(photos)))
     SAMPLES.mkdir(exist_ok=True)
+    for old in SAMPLES.glob("*.jpg"):
+        old.unlink()
     rows = []
     for name in names:
         photo, picture = photos[name], Image.open(DATA / "photos" / name).convert("RGB")

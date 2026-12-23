@@ -1,0 +1,9 @@
+# Photos whose largest car is not the one in the name, checked by eye: team <tab> photo.
+# A dash means that no car of the team can be seen well.
+haas	2026-08-23 Motorsport, Formel 1, Großer Preis der Niederlande 2026 STP 2912.jpg
+williams	Formula 1 2026 Azerbaijan Grand Prix 5.jpg
+-	Nico Hülkenberg Audi R26 2026.jpg
+-	Lando Norris 2026 Las Vegas GP FP3.png
+-	2026-08-23 Motorsport, Formel 1, Großer Preis der Niederlande 2026 STP 2889.jpg
+-	Gasly Italian Grand Prix 2026.jpg
+ferrari	2026-08-23 Motorsport, Formel 1, Großer Preis der Niederlande 2026 STP 2909.jpg
