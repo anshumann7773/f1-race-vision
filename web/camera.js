@@ -10,8 +10,7 @@ export function setupCamera(tools) {
   state.tools = tools;
   $("use-camera").onclick = useCamera;
   $("open-file").onchange = (e) => { const file = e.target.files[0]; if (file) openFile(file); e.target.value = ""; };
-  $("film-pause").onclick = () => ($("film").paused ? $("film").play() : $("film").pause());
-  $("film").onpause = $("film").onplay = () => { $("film-pause").textContent = $("film").paused ? "Go on" : "Pause"; };
+  $("film-pause").onclick = () => halt(!state.halted);
   $("at-lap").oninput = showChances;
   $("ask").onsubmit = (e) => { e.preventDefault(); ask($("question").value.trim() || $("question").placeholder); };
   $("read-numbers").onclick = readNumbers;
@@ -72,7 +71,7 @@ async function useCamera() {
 function stopFilm() {
   const film = $("film");
   state.source = null;
-  film.onerror = null;
+  film.onerror = film.onloadeddata = film.onseeked = null;
   film.pause();
   film.srcObject?.getTracks().forEach((t) => t.stop());
   film.srcObject = null;
@@ -106,50 +105,91 @@ function showPhoto(image) {
   canvas.getContext("2d").drawImage(image, 0, 0);
   canvas.hidden = false;
   draw();
+  showCars();
   note("Looking for cars…");
   worker().postMessage({ kind: "photo", id: ++state.id, image }, [image]);
 }
 
 function startFilm(source) {
   const film = $("film");
-  state.source = source; state.id++; state.busy = false; state.cars = []; state.pace = null;
+  state.source = source; state.id++; state.busy = false; state.cars = []; state.answers = 0;
+  state.stepping = source === "file";
   film.hidden = $("handles").hidden = $("film-pause").hidden = false;
   $("picture").hidden = true;
   $("passed").hidden = false;
-  resetTiming();
+  resetTiming(); showCars();
   note("Starting…");
   film.onloadedmetadata = () => { state.size = [film.videoWidth, film.videoHeight]; draw(); };
-  film.play().catch(() => note("Press “Go on” to start the video."));
+  film.onloadeddata = () => { if (state.stepping) look(0); };
+  film.onseeked = () => { if (state.stepping) look(film.currentTime); };
+  halt(false);
   const next = (now, frame) => {
     if (state.source !== source) return;
-    const time = source === "camera" ? now / 1000 : frame?.mediaTime ?? film.currentTime;
-    if (!state.busy && film.videoWidth) {
-      state.busy = true;
-      const id = state.id, scale = Math.min(1, 1280 / film.videoWidth);
-      createImageBitmap(film, { resizeWidth: Math.round(film.videoWidth * scale), resizeHeight: Math.round(film.videoHeight * scale) })
-        .then((image) => worker().postMessage({ kind: "film", id, time, image }, [image]), () => { state.busy = false; });
-    }
-    ask();
+    if (!state.stepping) look(source === "camera" ? now / 1000 : frame?.mediaTime ?? film.currentTime);
+    wait();
   };
-  const ask = () => (film.requestVideoFrameCallback ? film.requestVideoFrameCallback(next) : requestAnimationFrame((t) => next(t)));
-  ask();
+  const wait = () => (film.requestVideoFrameCallback ? film.requestVideoFrameCallback(next) : requestAnimationFrame((t) => next(t)));
+  wait();
+}
+
+// Sends the picture that the film shows now to the networks, unless they are still busy.
+function look(time) {
+  const film = $("film");
+  if (state.busy || !film.videoWidth) return;
+  state.busy = true;
+  const id = state.id, scale = Math.min(1, 1280 / film.videoWidth);
+  if (state.stepping) {                       // kept, so that the marks appear on the picture they belong to
+    state.kept ||= document.createElement("canvas");
+    [state.kept.width, state.kept.height] = [film.videoWidth * scale, film.videoHeight * scale];
+    state.kept.getContext("2d").drawImage(film, 0, 0, state.kept.width, state.kept.height);
+  }
+  createImageBitmap(film, { resizeWidth: Math.round(film.videoWidth * scale), resizeHeight: Math.round(film.videoHeight * scale) })
+    .then((image) => worker().postMessage({ kind: "film", id, time, image }, [image]), () => { state.busy = false; });
+}
+
+function halt(yes) {
+  const film = $("film");
+  state.halted = yes;
+  $("film-pause").textContent = yes ? "Go on" : "Pause";
+  if (yes) film.pause();
+  else if (state.stepping) { if (state.answers) step(); }
+  else film.play().catch(() => halt(true));
+}
+
+// A video file can wait. It moves on only after an answer, so that no car is missed while the
+// networks load or on a slow device. Once they are quick enough, it plays normally.
+function step() {
+  const film = $("film");
+  if (!state.halted && film.currentTime < film.duration) film.currentTime = Math.min(film.duration, film.currentTime + 1 / 12);
+}
+
+function keepPace(took) {
+  const film = $("film");
+  state.answers++;
+  state.stepping = state.answers < 4 || took > 600;           // the first answers are slow everywhere
+  $("picture").hidden = !state.stepping;
+  if (state.stepping) {
+    const canvas = $("picture");
+    [canvas.width, canvas.height] = [state.kept.width, state.kept.height];
+    canvas.getContext("2d").drawImage(state.kept, 0, 0);
+    film.pause(); step();
+    return;
+  }
+  film.playbackRate = Math.min(1, Math.max(0.1, 80 / took));
+  if (film.paused && !state.halted && !film.ended) film.play().catch(() => halt(true));
 }
 
 // --- What the networks saw ---
 function seen({ cars, took, engine, size, time }) {
   const [w, h] = size;
   state.cars = cars.map((c) => ({ ...c, box: [c.box[0] / w, c.box[1] / h, c.box[2] / w, c.box[3] / h] }));
-  if (state.source === "file") {
-    // A video can wait. It plays as slowly as needed to look at about 15 pictures of each second.
-    state.pace = state.pace ? 0.8 * state.pace + 0.2 * took : took;
-    $("film").playbackRate = Math.min(1, Math.max(0.1, 66 / state.pace));
-  }
   if (state.source === "photo") note(cars.length ? "" : "No Formula 1 car found. Try a picture in which a car is larger.");
   else {
     note("");
     const live = state.cars.map((c) => ({ ...c, id: c.id, box: c.box }));
     for (const [car, when] of state.timing.update(live, time)) passed(car, when);
   }
+  if (state.source === "file") keepPace(took);
   $("ask").hidden = false;
   $("view-note").title = `${Math.round(took)} ms on the ${engine}`;
   draw();
@@ -211,14 +251,14 @@ function askModel(kind, image, question, onPart) {
 
 // The whole picture, or one car of it with a small margin.
 function cut([x1, y1, x2, y2] = [0, 0, 1, 1]) {
-  const source = state.source === "photo" ? $("picture") : $("film"), [w, h] = state.size;
+  const source = $("picture").hidden ? $("film") : $("picture"), [w, h] = $("picture").hidden ? state.size : [source.width, source.height];
   const left = Math.max(0, x1 - 0.02), top = Math.max(0, y1 - 0.02);
   return createImageBitmap(source, left * w, top * h, Math.max(8, (Math.min(1, x2 + 0.02) - left) * w), Math.max(8, (Math.min(1, y2 + 0.02) - top) * h));
 }
 
 async function withModel(job) {
   const buttons = $("ask").querySelectorAll("button");
-  if (state.source === "file") $("film").pause();
+  if (state.source === "file") halt(true);
   buttons.forEach((b) => (b.disabled = true));
   try { await job(); } catch (error) { reply(`That did not work: ${error.message}.`); }
   buttons.forEach((b) => (b.disabled = false));

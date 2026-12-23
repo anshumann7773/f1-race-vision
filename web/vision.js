@@ -2,8 +2,7 @@
 import { Tracker, separate, vote } from "./follow.js";
 
 const ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
-const SIDE = 640, WIDE = 280, HIGH = 168;
-const MEAN = [0.485, 0.456, 0.406], SPREAD = [0.229, 0.224, 0.225];
+const SIDE = 640, CROP = 256;
 let ort, detector, features, heads, tracker, ready;
 
 const say = (text, part) => postMessage({ kind: "loading", text, part });
@@ -32,13 +31,12 @@ async function fetchModel(url, name) {
 async function start() {
   const config = await (await fetch("models/camera.json")).json();
   const gpu = await navigator.gpu?.requestAdapter().catch(() => null);
-  const half = gpu?.features.has("shader-f16");
   say("Loading the engine", null);
   ort = await import(ORT + (gpu ? "ort.webgpu.min.mjs" : "ort.wasm.min.mjs"));
   ort.env.wasm.wasmPaths = ORT;
   ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency) : 1;
-  const kind = gpu ? (half ? "fp16" : "fp32") : "wasm", options = { executionProviders: gpu ? ["webgpu", "wasm"] : ["wasm"] };
-  const open = async (model, name) => ort.InferenceSession.create(await fetchModel(model[kind], name), options);
+  const options = { executionProviders: gpu ? ["webgpu", "wasm"] : ["wasm"] };
+  const open = async (url, name) => ort.InferenceSession.create(await fetchModel(url, name), options);
   detector = await open(config.detector, "the car finder");
   features = await open(config.features, "the team recogniser");
   heads = config.heads;
@@ -60,7 +58,7 @@ function pixels(image, box, w, h, normal) {
   const { data } = pen.getImageData(0, 0, w, h), n = w * h, out = new Float32Array(3 * n);
   for (let c = 0; c < 3; c++) for (let i = 0; i < n; i++) {
     const v = data[4 * i + c] / 255;
-    out[c * n + i] = normal ? (v - MEAN[c]) / SPREAD[c] : v;
+    out[c * n + i] = normal ? 2 * v - 1 : v;
   }
   return new ort.Tensor("float32", out, [1, 3, h, w]);
 }
@@ -86,10 +84,8 @@ async function recognise(image, [x1, y1, x2, y2]) {
   const dx = 0.04 * (x2 - x1), dy = 0.04 * (y2 - y1);
   const left = Math.max(0, x1 - dx), top = Math.max(0, y1 - dy);
   const box = [left, top, Math.min(image.width, x2 + dx) - left, Math.min(image.height, y2 + dy) - top];
-  const { last_hidden_state: out } = await features.run({ pixel_values: pixels(image, box, WIDE, HIGH, true) });
-  const [, count, size] = out.dims, v = new Float32Array(2 * size);
-  for (let i = 0; i < size; i++) v[i] = out.data[i];
-  for (let t = 1; t < count; t++) for (let i = 0; i < size; i++) v[size + i] += out.data[t * size + i] / (count - 1);
+  const { pooler_output: out } = await features.run({ pixel_values: pixels(image, box, CROP, CROP, true) });
+  const v = Float32Array.from(out.data);
   const length = Math.hypot(...v);
   for (let i = 0; i < v.length; i++) v[i] /= length;
   return { team: apply(heads.team, v), drivers: Object.fromEntries(Object.entries(heads.drivers).map(([team, head]) => [team, apply(head, v)])) };
@@ -103,7 +99,7 @@ function named(car, team, drivers) {
 
 async function photo(image) {
   const cars = [];
-  for (const car of (await detect(image)).filter((c) => c.score > 0.3).slice(0, 24)) {
+  for (const car of (await detect(image)).filter((c) => c.score > 0.25).slice(0, 24)) {
     const seen = await recognise(image, car.box);
     cars.push(named(car, seen.team, seen.drivers));
   }

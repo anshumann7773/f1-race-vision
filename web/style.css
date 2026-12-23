@@ -125,6 +125,7 @@ h3 { margin: 0; font-size: 1.05rem; font-weight: 700; font-stretch: 106%; }
 .ask button { padding: 9px 16px; border: 1.5px solid var(--ink); border-radius: 4px; background: none; font-weight: 600; } .ask button:hover:not(:disabled) { background: var(--ink); color: #fff; }
 #reply { max-width: 68ch; color: var(--quiet); } #reply.answer { color: var(--ink); font-size: 1.1rem; }
 .samples { grid-column: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.samples-note { grid-column: 1; margin: 0; }
 .samples button { padding: 0; border: 0; background: var(--line); border-radius: 3px; overflow: hidden; aspect-ratio: 16 / 10; }
 .samples img { display: block; width: 100%; height: 100%; object-fit: cover; } .samples button:hover img { filter: brightness(1.12); }
 .found { grid-area: 1 / 2 / 4 / 3; display: grid; gap: 26px; align-content: start; } .found .empty { margin-top: 0; }
