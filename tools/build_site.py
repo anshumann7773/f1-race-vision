@@ -101,6 +101,13 @@ def live_chances(sites: list, laps: pd.DataFrame, before: pd.DataFrame, results:
         site["chances"] = rows
 
 
+def entry(site: dict) -> dict:
+    """What the list of races shows: the name, the winner and a small drawing of the circuit."""
+    race, winner = site["race"], next(d for d in site["race"]["drivers"] if d["finish"] == 1)
+    return {"id": race["id"], "name": race["name"], "date": site["date"], "wet": site["wet"], "place": site["place"],
+            "winner": winner["last"], "outline": [[round(x), round(y)] for x, y, _ in site["outline"][::3]]}
+
+
 if __name__ == "__main__":
     season = int(sys.argv[1]) if len(sys.argv) > 1 else 2026
     results, before, laps = tables()
@@ -115,8 +122,8 @@ if __name__ == "__main__":
     live_chances(sites, laps, before, results)
     for site in sites:
         (OUT / f"{site['race']['id']}.json").write_text(json.dumps(site, separators=(",", ":")))
-    index = [{"id": s["race"]["id"], "name": s["race"]["name"], "date": s["date"], "wet": s["wet"], "place": s["place"]} for s in sites]
+    index = [entry(s) for s in sites]
     old = json.loads((OUT / "index.json").read_text()) if (OUT / "index.json").exists() else []
     index += [r for r in old if r["id"] // 100 != season]
-    (OUT / "index.json").write_text(json.dumps(sorted(index, key=lambda r: r["id"]), indent=1))
+    (OUT / "index.json").write_text(json.dumps(sorted(index, key=lambda r: r["id"]), separators=(",", ":")))
     print(f"{len(sites)} races, {sum(f.stat().st_size for f in OUT.glob('*.json')) / 1e6:.1f} MB")
