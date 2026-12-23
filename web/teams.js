@@ -1,14 +1,14 @@
-// How each team paints the page: the floor, the text on it, and a tone that is readable on white.
+// The colour of each team: as it shines on dark, and a tone that is readable on white.
 const PAINT = {
-  ferrari: ["#c8001a", "#ffffff", "#c8001a"], mclaren: ["#ff7a00", "#000000", "#d95f00"], mercedes: ["#00c2a8", "#000000", "#008573"],
-  red_bull: ["#14307f", "#ffffff", "#1f46b8"], rb: ["#d5def3", "#000000", "#3b5fdb"], williams: ["#0a45e0", "#ffffff", "#0a45e0"],
-  aston_martin: ["#00594f", "#ffffff", "#00705f"], alpine: ["#0077bd", "#ffffff", "#0077bd"], haas: ["#e4e5e6", "#000000", "#c4122a"],
-  audi: ["#a8adb0", "#000000", "#4f565b"], cadillac: ["#2b2c2f", "#ffffff", "#4a4c51"], sauber: ["#00b81a", "#000000", "#00800f"],
+  ferrari: ["#e8303c", "#c8001a"], mclaren: ["#ff8000", "#c75700"], mercedes: ["#27d3bd", "#007e6e"],
+  red_bull: ["#4a78f0", "#1f46b8"], rb: ["#8ea6f5", "#3b5fdb"], williams: ["#3f83ff", "#0a45e0"],
+  aston_martin: ["#1fa58f", "#00705f"], alpine: ["#2ba6ee", "#0077bd"], haas: ["#d5d8dc", "#b0101f"],
+  audi: ["#b9c0c5", "#4f565b"], cadillac: ["#c9b27a", "#4a4c51"], sauber: ["#3ddc58", "#00800f"],
 };
 
 export function paintOf(team, season) {
-  const [floor, text, mark] = PAINT[team === "audi" && season < 2026 ? "sauber" : team] || ["#3d4247", "#ffffff", "#3d4247"];
-  return { floor, text, mark, wall: mix(floor, "#000000", text === "#000000" ? 0.42 : 0.5), number: text === "#000000" ? "rgba(0,0,0,.1)" : "rgba(255,255,255,.13)" };
+  const [glow, mark] = PAINT[team === "audi" && season < 2026 ? "sauber" : team] || ["#c3c8ce", "#3d4247"];
+  return { glow, mark, on: textOn(glow) };
 }
 
 export function mix(a, b, part) {

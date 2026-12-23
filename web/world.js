@@ -1,10 +1,11 @@
-// The circuit in 3D: a road with its real hills standing on a floor in the colour of the team, and
-// the cars on it. The page behind the canvas is the floor, so the canvas itself is transparent.
+// The circuit in 3D: a road with its real hills, the land around it with contour lines, and the cars.
+// Heights are known only on the road. The land between is filled in from there and fades out.
 import * as T from "./lib/three.js";
 
-const ROAD = 17, HILL = 2.4, FLOOR = 16, STEPS = 1200, CAR = 23;       // circuits are 1000 units wide
-const FOV = 26, TILT = 0.76;
-const TYRE = ["#ff2d3d", "#ffc800", "#ffffff", "#1fae5b"];
+const ROAD = 13, HILL = 2.4, FLOOR = 16, STEPS = 1200, CAR = 13;       // circuits are 1000 units wide
+const LAND = 190, REACH = 330, CONTOUR = 6;                            // the land: cells per side, how far it reaches, units per line
+const FOV = 26, TILT = 0.72;
+const TYRE = ["#e8404a", "#f0c02c", "#f2f3f5", "#2fa866"];
 const up = new T.Vector3(0, 1, 0);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -17,21 +18,22 @@ export class World {
     this.renderer.setClearColor(0, 0);
     this.scene = new T.Scene();
     this.camera = new T.PerspectiveCamera(FOV, 1, 5, 6000);
-    this.scene.add(new T.HemisphereLight("#ffffff", "#9a9a9a", 2.1));
-    const sun = (this.sun = new T.DirectionalLight("#ffffff", 2.4));
-    sun.position.set(-420, 760, -300);
+    this.scene.add(new T.HemisphereLight("#dfe7f2", "#30343a", 1.5));
+    const sun = (this.sun = new T.DirectionalLight("#fff1dc", 3.1));
+    sun.position.set(-620, 520, -260);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -760, right: 760, top: 760, bottom: -760, near: 100, far: 2000 });
     sun.shadow.normalBias = 1.2; sun.shadow.radius = 3;
     this.scene.add(sun);
-    this.shade = new T.Mesh(new T.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new T.ShadowMaterial({ opacity: 0.26 }));
-    this.shade.receiveShadow = true;
-    this.scene.add(this.shade);
+    this.scene.environment = studio(this.renderer);
+    this.scene.environmentIntensity = 0.55;
+    this.scene.fog = new T.FogExp2("#0e1013", 0);
     this.circuit = new T.Group();
     this.scene.add(this.circuit);
-    this.wall = new T.MeshLambertMaterial({ color: "#444", side: T.DoubleSide });
-    this.buildNumber();
+    this.wall = new T.MeshLambertMaterial({ color: "#24282d", side: T.DoubleSide });
+    this.ground = landMaterial();
+    this.trail = trailMaterial();
     this.buildCars();
     this.mode = "circuit"; this.blend = 0; this.lanes = new Map(); this.spin = 0; this.lean = 0; this.time = 0;
     this.free = { x: 0, y: 0, w: 1, h: 1 };
@@ -108,11 +110,11 @@ export class World {
       return { ...p, nx: -p.dz / l, nz: p.dx / l, head: Math.atan2(p.dz, p.dx), open: this.open.has(Math.round((i / STEPS) * this.points.length) % this.points.length) };
     });
     // A band between two distances from the middle of the road.
-    const band = (from, to, lift, material, pick = () => true, colour) => {
+    const band = (from, to, lift, material, pick = () => true, colour, drop = 0) => {
       const at = [], tint = [];
       for (let i = 0; i < STEPS; i++) {
         if (!pick(i)) continue;
-        const a = S[i], b = S[(i + 1) % STEPS], p = (s, d) => [s.x + s.nx * d, s.y + lift, s.z + s.nz * d];
+        const a = S[i], b = S[(i + 1) % STEPS], p = (s, d) => [s.x + s.nx * d, s.y + (d === to && drop ? drop : lift), s.z + s.nz * d];
         at.push(...p(a, from), ...p(a, to), ...p(b, from), ...p(b, from), ...p(a, to), ...p(b, to));
         if (colour) { const c = new T.Color(colour(i)); for (let k = 0; k < 6; k++) tint.push(c.r, c.g, c.b); }
       }
@@ -127,18 +129,25 @@ export class World {
       return m;
     };
     const flat = (color, more) => new T.MeshLambertMaterial({ color, side: T.DoubleSide, ...more });
-    band(-ROAD / 2, ROAD / 2, 0, flat("#17181b"));
-    const line = flat("#ffffff");
-    band(-ROAD / 2, -ROAD / 2 + 1.1, 0.25, line); band(ROAD / 2 - 1.1, ROAD / 2, 0.25, line);
+    band(-ROAD / 2, ROAD / 2, 0, flat("#5b616a"));
+    const line = flat("#dfe2e6");
+    band(-ROAD / 2, -ROAD / 2 + 0.38, 0.1, line); band(ROAD / 2 - 0.38, ROAD / 2, 0.1, line);
+    band(-2.6, 2.6, 0.06, flat("#4d535b", { transparent: true, opacity: 0.55 }));      // rubber on the racing line
+    this.drawTrail(S);
+    this.drawLand();
     // Kerbs on both sides where the road bends.
     const bend = S.map((_, i) => { let d = S[(i + 7) % STEPS].head - S[(i + STEPS - 7) % STEPS].head; d = Math.atan2(Math.sin(d), Math.cos(d)); return d; });
-    const kerb = flat("#ffffff", { vertexColors: true }), stripes = (i) => (Math.floor(i / 3) % 2 ? "#ffffff" : "#d4001a");
-    band(-ROAD / 2 - 2.6, -ROAD / 2, 0.3, kerb, (i) => Math.abs(bend[i]) > 0.2, stripes);
-    band(ROAD / 2, ROAD / 2 + 2.6, 0.3, kerb, (i) => Math.abs(bend[i]) > 0.2, stripes);
+    const kerb = this.kerb = flat("#ffffff", { vertexColors: true, transparent: true, opacity: 0 }), stripes = (i) => (Math.floor(i / 2) % 2 ? "#b9bdc3" : "#7c2c2f");
+    band(-ROAD / 2 - 0.9, -ROAD / 2, 0.1, kerb, (i) => Math.abs(bend[i]) > 0.2, stripes);
+    band(ROAD / 2, ROAD / 2 + 0.9, 0.1, kerb, (i) => Math.abs(bend[i]) > 0.2, stripes);
+    // Verges, for the view from behind the car. From above they would hide a road that runs close by.
+    this.verge = flat("#262b31", { transparent: true, opacity: 0 });
+    for (const side of [-1, 1]) band(side * (ROAD / 2 + 0.9), side * (ROAD / 2 + 15), -0.12, this.verge, (i) => !S[i].open, null, -5);
+    for (const side of [-1, 1]) band(side * ROAD / 2, side * (ROAD / 2 + 0.9), -0.12, this.verge, (i) => !S[i].open);
     // The walls below the road show how high it lies.
     const at = [], half = ROAD / 2;
     for (let i = 0; i < STEPS; i++) for (const side of [-half, half]) {
-      const a = S[i], b = S[(i + 1) % STEPS], foot = (s) => (s.open ? s.y - 4 : 0), p = (s, y) => [s.x + s.nx * side, y, s.z + s.nz * side];
+      const a = S[i], b = S[(i + 1) % STEPS], foot = (s) => s.y - (s.open ? 3 : 9), p = (s, y) => [s.x + s.nx * side, y, s.z + s.nz * side];
       at.push(...p(a, a.y - 0.1), ...p(a, foot(a)), ...p(b, b.y - 0.1), ...p(b, b.y - 0.1), ...p(a, foot(a)), ...p(b, foot(b)));
     }
     const g = new T.BufferGeometry();
@@ -150,8 +159,8 @@ export class World {
     // The start line.
     const c = document.createElement("canvas"); c.width = 16; c.height = 64;
     const x = c.getContext("2d");
-    for (let r = 0; r < 8; r++) for (let k = 0; k < 2; k++) { x.fillStyle = (r + k) % 2 ? "#17181b" : "#fff"; x.fillRect(k * 8, r * 8, 8, 8); }
-    const start = new T.Mesh(new T.PlaneGeometry(5, ROAD).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: this.texture(c) }));
+    for (let r = 0; r < 8; r++) for (let k = 0; k < 2; k++) { x.fillStyle = (r + k) % 2 ? "#17191c" : "#fff"; x.fillRect(k * 8, r * 8, 8, 8); }
+    const start = new T.Mesh(new T.PlaneGeometry(4, ROAD).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: this.texture(c) }));
     start.position.set(S[0].x, S[0].y + 0.5, S[0].z); start.rotation.y = -S[0].head;
     this.circuit.add(start);
   }
@@ -162,29 +171,45 @@ export class World {
     return t;
   }
 
-  // --- The driver's number, painted on the floor ---
-  buildNumber() {
-    this.digits = document.createElement("canvas"); this.digits.width = 1024; this.digits.height = 768;
-    this.number = new T.Mesh(new T.PlaneGeometry(1200, 900).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, depthWrite: false }));
-    this.number.position.y = 0.2; this.number.renderOrder = -1;
-    this.scene.add(this.number);
+  // --- The land around the road ---
+  drawLand() {
+    const P = this.points.filter((_, i) => i % 3 === 0 && !this.open.has(i)), xs = this.points.map((p) => p[0]), zs = this.points.map((p) => p[2]);
+    const left = Math.min(...xs) - REACH, top = Math.min(...zs) - REACH, wide = Math.max(...xs) + REACH - left, deep = Math.max(...zs) + REACH - top;
+    const g = new T.PlaneGeometry(wide, deep, LAND, LAND).rotateX(-Math.PI / 2).translate(left + wide / 2, 0, top + deep / 2), at = g.attributes.position, far = new Float32Array(at.count), high = new Float32Array(at.count);
+    for (let i = 0; i < at.count; i++) {
+      const x = at.getX(i), z = at.getZ(i);
+      let sum = 0, all = 0, near = 1e9;
+      for (const p of P) { const d = (p[0] - x) ** 2 + (p[2] - z) ** 2, w = 1 / (d + 90) ** 1.6; sum += w * p[1]; all += w; if (d < near) near = d; }
+      // Beside the road the land must not rise above it, not even between two corners of a cell.
+      let roof = 1e9;
+      if (near < 900) for (const p of this.points) if ((p[0] - x) ** 2 + (p[2] - z) ** 2 < 560) roof = Math.min(roof, p[1] - 1.6);
+      far[i] = Math.sqrt(near); high[i] = sum / all;
+      at.setY(i, Math.min(sum / all - 1.6, roof));
+    }
+    g.setAttribute("far", new T.BufferAttribute(far, 1));
+    g.setAttribute("high", new T.BufferAttribute(high, 1));
+    g.computeVertexNormals();
+    const land = new T.Mesh(g, this.ground);
+    land.receiveShadow = true; land.renderOrder = -1;
+    this.circuit.add(land);
   }
 
-  // colours: {wall, number}: css colours for the walls below the road and the number on the floor
-  setDriver(number, colours) {
-    this.wall.color.set(colours.wall);
-    this.said = [number, colours.number];
-    const paint = () => {
-      const x = this.digits.getContext("2d"), text = String(this.said[0] ?? "");
-      x.clearRect(0, 0, 1024, 768);
-      x.font = "italic 900 860px Mona"; x.fontStretch = "condensed"; x.textAlign = "center"; x.textBaseline = "alphabetic";
-      const w = x.measureText(text).width, k = Math.min(1, 960 / w);
-      x.setTransform(k, 0, 0, 1, 512, 690); x.fillStyle = this.said[1]; x.fillText(text, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0);
-      this.number.material.map?.dispose();
-      this.number.material.map = this.texture(this.digits);
-      this.number.material.needsUpdate = true;
-    };
-    document.fonts.load("italic 900 100px Mona").then(paint, paint);
+  // A line of light behind the chosen car, so that it is found at once.
+  drawTrail(S) {
+    const at = [], along = [], all = this.along.at(-1);
+    for (let i = 0; i < STEPS; i++) {
+      const a = S[i], b = S[(i + 1) % STEPS], u = this.along[i] / all, v = this.along[i + 1] / all, p = (s, d) => [s.x + s.nx * d, s.y + 0.16, s.z + s.nz * d], h = ROAD / 2 - 0.4;
+      at.push(...p(a, -h), ...p(a, h), ...p(b, -h), ...p(b, -h), ...p(a, h), ...p(b, h)); along.push(u, u, v, v, u, v);
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.BufferAttribute(new Float32Array(at), 3));
+    g.setAttribute("along", new T.BufferAttribute(new Float32Array(along), 1));
+    this.circuit.add(new T.Mesh(g, this.trail));
+  }
+
+  setDriver(colour) {
+    this.trail.uniforms.colour.value.set(colour);
+    this.halo.material.color.set(colour);
   }
 
   // --- The cars: every part exists once and is drawn for all cars together ---
@@ -197,10 +222,10 @@ export class World {
       this.scene.add(m);
       return m;
     };
-    this.bodies = make(shape.body, new T.MeshStandardMaterial({ roughness: 0.38, metalness: 0.1 }));
-    this.dark = make(shape.dark, new T.MeshStandardMaterial({ color: "#101113", roughness: 0.7 }));
+    this.bodies = make(shape.body, new T.MeshStandardMaterial({ roughness: 0.32, metalness: 0.45 }));
+    this.dark = make(shape.dark, new T.MeshStandardMaterial({ color: "#15171a", roughness: 0.55, metalness: 0.2 }));
     this.rings = make(shape.rings, new T.MeshLambertMaterial());
-    this.halo = new T.Mesh(new T.TorusGeometry(17, 1.3, 8, 64).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: "#ffffff" }));
+    this.halo = new T.Mesh(new T.TorusGeometry(15, 0.7, 8, 64).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: "#ffffff" }));
     this.scene.add(this.halo);
     this.dummy = new T.Object3D();
   }
@@ -255,7 +280,7 @@ export class World {
     box = look(far);
     this.distance = far;
     this.shift = [(box[0] + box[1]) / 2 - (free.x + free.w / 2), (box[2] + box[3]) / 2 - (free.y + free.h / 2)];
-    this.number.rotation.y = this.aim;
+    
   }
 
   drag() {
@@ -280,9 +305,9 @@ export class World {
     const follow = this.mode === "car", { dummy } = this, spots = [];
     let mine = null, count = 0;
     this.lineUp(cars).forEach(({ car, d, side: lane }) => {
-      const s = this.at(this.momentAt(d)), l = Math.hypot(s.dx, s.dz) || 1, want = lane * 3.4, side = this.lanes.has(car.label) ? this.lanes.get(car.label) + (want - this.lanes.get(car.label)) * (1 - Math.exp(-step * 3)) : want;
+      const s = this.at(this.momentAt(d)), l = Math.hypot(s.dx, s.dz) || 1, want = lane * 2.7, side = this.lanes.has(car.label) ? this.lanes.get(car.label) + (want - this.lanes.get(car.label)) * (1 - Math.exp(-step * 3)) : want;
       this.lanes.set(car.label, side);
-      const size = CAR * (car.me && !follow ? 1.5 : 1);
+      const size = CAR * (0.68 + (1 - this.blend) * (car.me ? 1.07 : 0.57));
       dummy.position.set(s.x - (s.dz / l) * side, s.y + 0.4, s.z + (s.dx / l) * side);
       dummy.rotation.set(0, -Math.atan2(s.dz, s.dx), Math.atan2(s.dy, l), "YXZ");
       dummy.scale.setScalar(size / 5.5);
@@ -291,13 +316,17 @@ export class World {
       for (const m of [this.bodies, this.dark, this.rings]) m.setMatrixAt(i, dummy.matrix);
       this.bodies.setColorAt(i, this.tint(car.colour));
       this.rings.setColorAt(i, this.tint(TYRE[car.tyre] || "#888888"));
-      const spot = { car, first: car === cars[0], x: dummy.position.x, y: dummy.position.y, z: dummy.position.z, dx: s.dx / l, dz: s.dz / l, dy: s.dy / l };
+      const spot = { car, d, first: car === cars[0], x: dummy.position.x, y: dummy.position.y, z: dummy.position.z, dx: s.dx / l, dz: s.dz / l, dy: s.dy / l };
       spots.push(spot);
       if (car.me) mine = spot;
     });
     for (const m of [this.bodies, this.dark, this.rings]) { m.count = count; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     this.halo.visible = !!mine && !follow;
     if (mine) this.halo.position.set(mine.x, mine.y + 1, mine.z);
+    this.trail.uniforms.head.value = mine ? mine.d / this.along.at(-1) : -9;
+    this.trail.uniforms.strength.value = 1 - this.blend;
+    this.scene.fog.density = 0.0042 * this.blend;
+    for (const m of [this.kerb, this.verge]) if (m) { m.opacity = this.blend; m.visible = this.blend > 0.02; }
     this.move(follow ? mine : null, mine, step);
     this.renderer.render(this.scene, this.camera);
     this.place(spots, mine, follow);
@@ -318,8 +347,8 @@ export class World {
       this.head += off * (1 - Math.exp(-step * 4.5));
       const turn = this.head + (car ? this.spin : 0), x = Math.cos(turn), z = Math.sin(turn), t = this.blend * this.blend * (3 - 2 * this.blend), { free } = this;
       const mix = (from, to) => from.map((v, i) => v + (to[i] - v) * t);
-      eye = mix(eye, [mine.x - x * 74, mine.y + 30 + (car ? this.lean * 60 : 0), mine.z - z * 74]);
-      look = mix(look, [mine.x + x * 34, mine.y + 3, mine.z + z * 34]);
+      eye = mix(eye, [mine.x - x * 36, mine.y + 11 + (car ? this.lean * 40 : 0), mine.z - z * 36]);
+      look = mix(look, [mine.x + x * 30, mine.y + 2, mine.z + z * 30]);
       shift = mix(shift, [this.wide / 2 - (free.x + free.w / 2), this.tall / 2 - (free.y + free.h * 0.5)]);
       fov += (40 - FOV) * t;
     }
@@ -337,7 +366,7 @@ export class World {
     [...this.labels.children].forEach((el, i) => {
       const s = wanted[i];
       if (!s) { el.hidden = true; return; }
-      p.set(s.x, s.y + (follow ? 8 : s === mine ? 22 : 15), s.z).project(this.camera);
+      p.set(s.x, s.y + (follow ? 3 : s === mine ? 20 : 12), s.z).project(this.camera);
       el.hidden = p.z > 1;
       if (el.textContent !== s.car.label) el.textContent = s.car.label;
       el.className = s === mine ? "me" : "";
@@ -348,6 +377,42 @@ export class World {
   }
 }
 
+// Soft lights around the cars, so that paint and carbon have something to reflect.
+function studio(renderer) {
+  const room = new T.Scene(), wall = (color, w, h, x, y, z) => { const m = new T.Mesh(new T.BoxGeometry(w, h, 0.1), new T.MeshBasicMaterial({ color: new T.Color(color), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m); };
+  wall("#3a4048", 60, 60, 0, 30, 0.01); wall("#ffffff", 26, 5, -14, 17, -8); wall("#cfe0ff", 5, 18, 22, 7, 6); wall("#15181c", 80, 30, 0, -12, 1);
+  const maker = new T.PMREMGenerator(renderer), map = maker.fromScene(room, 0.03).texture;
+  maker.dispose();
+  return map;
+}
+
+// Dark land with contour lines, brighter at every fifth, that fades out away from the road.
+function landMaterial() {
+  const m = new T.MeshLambertMaterial({ color: "#2a2f36", transparent: true });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float far, high; varying float vFar; varying float vHigh;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvFar = far; vHigh = high;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vFar; varying float vHigh;").replace("#include <dithering_fragment>", `#include <dithering_fragment>
+      float h = vHigh / ${CONTOUR.toFixed(1)}, step5 = h / 5.0;
+      float thin = 1.0 - smoothstep(0.0, 1.3, abs(fract(h - 0.5) - 0.5) / max(1e-4, fwidth(h)));
+      float bold = 1.0 - smoothstep(0.0, 1.7, abs(fract(step5 - 0.5) - 0.5) / max(1e-4, fwidth(step5)));
+      gl_FragColor.rgb += vec3(0.62, 0.72, 0.85) * (0.10 * thin * smoothstep(0.7, 0.2, fwidth(h)) + 0.12 * bold);
+      gl_FragColor.a *= 1.0 - smoothstep(40.0, ${REACH.toFixed(1)}, vFar);`);
+  };
+  return m;
+}
+
+function trailMaterial() {
+  return new T.ShaderMaterial({
+    transparent: true, depthWrite: false, side: T.DoubleSide,
+    uniforms: { head: { value: 0 }, strength: { value: 1 }, colour: { value: new T.Color("#ffffff") } },
+    vertexShader: "attribute float along; varying float vAlong; void main() { vAlong = along; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `uniform float head, strength; uniform vec3 colour; varying float vAlong;
+      void main() { float behind = fract(head - vAlong + 2.0); if (head < -5.0) discard; gl_FragColor = vec4(colour, strength * pow(max(0.0, 1.0 - behind / 0.16), 1.4));
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
 // --- A Formula 1 car in metres: x is forwards, y is up ---
 function carShape() {
   const join = (list) => {
@@ -356,6 +421,20 @@ function carShape() {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.BufferAttribute(new Float32Array(at), 3));
     g.setAttribute("normal", new T.BufferAttribute(new Float32Array(normals), 3));
+    return g;
+  };
+  // Faces that meet at a flat angle share their light, so that the bodywork looks round.
+  const smooth = (g) => {
+    const p = g.attributes.position, n = g.attributes.normal, near = new Map(), out = new Float32Array(n.array.length);
+    const key = (i) => [p.getX(i), p.getY(i), p.getZ(i)].map((v) => v.toFixed(3)).join();
+    for (let i = 0; i < p.count; i++) near.has(key(i)) ? near.get(key(i)).push(i) : near.set(key(i), [i]);
+    for (let i = 0; i < p.count; i++) {
+      const sum = [0, 0, 0], own = [n.getX(i), n.getY(i), n.getZ(i)];
+      for (const j of near.get(key(i))) { const o = [n.getX(j), n.getY(j), n.getZ(j)]; if (own[0] * o[0] + own[1] * o[1] + own[2] * o[2] > 0.5) o.forEach((v, k) => (sum[k] += v)); }
+      const l = Math.hypot(...sum) || 1;
+      sum.forEach((v, k) => (out[i * 3 + k] = v / l));
+    }
+    g.setAttribute("normal", new T.BufferAttribute(out, 3));
     return g;
   };
   const box = (l, h, w, x, y, z = 0) => new T.BoxGeometry(l, h, w).translate(x, y, z);
@@ -371,23 +450,23 @@ function carShape() {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.BufferAttribute(new Float32Array(at), 3));
     g.computeVertexNormals();
-    return g;
+    return smooth(g);
   };
   const body = join([
     loft([[2.55, 0.1, 0.1, 0.16, 0.3], [1.7, 0.2, 0.2, 0.2, 0.52], [0.75, 0.36, 0.36, 0.14, 0.68], [0.1, 0.42, 0.42, 0.12, 0.62]]),
     loft([[-0.55, 0.4, 0.4, 0.12, 0.66], [-0.75, 0.38, 0.22, 0.12, 1.02], [-1.5, 0.3, 0.14, 0.12, 0.86], [-2.5, 0.12, 0.07, 0.2, 0.5]]),
     loft([[0.35, 0.2, 0.2, 0.2, 0.58], [-0.2, 0.3, 0.32, 0.12, 0.62], [-1.2, 0.26, 0.24, 0.12, 0.5], [-2, 0.1, 0.1, 0.12, 0.3]], 0.56),
     loft([[0.35, 0.2, 0.2, 0.2, 0.58], [-0.2, 0.3, 0.32, 0.12, 0.62], [-1.2, 0.26, 0.24, 0.12, 0.5], [-2, 0.1, 0.1, 0.12, 0.3]], -0.56),
-    box(0.62, 0.05, 1.9, 2.5, 0.16), box(0.7, 0.28, 0.05, 2.45, 0.24, 0.93), box(0.7, 0.28, 0.05, 2.45, 0.24, -0.93),
-    box(0.4, 0.06, 1.12, -2.55, 0.95), box(0.62, 0.62, 0.05, -2.5, 0.72, 0.58), box(0.62, 0.62, 0.05, -2.5, 0.72, -0.58),
+    box(0.3, 0.04, 1.86, 2.42, 0.22), box(0.36, 0.05, 1.12, -2.55, 0.95),
   ]);
   const wheels = [[1.62, 0.34, 0.8, 0.3], [1.62, 0.34, -0.8, 0.3], [-1.75, 0.36, 0.77, 0.4], [-1.75, 0.36, -0.77, 0.4]];
   const dark = join([
     ...wheels.map(([x, r, z, w]) => new T.CylinderGeometry(r, r, w, 20).rotateX(Math.PI / 2).translate(x, r, z)),
-    box(3.3, 0.07, 1.5, -0.7, 0.09), box(0.3, 0.05, 1.8, 2.25, 0.24), box(0.34, 0.05, 1.1, -2.62, 0.78), box(0.3, 0.5, 0.06, -2.4, 0.6),
+    box(3.3, 0.07, 1.5, -0.7, 0.09), box(0.5, 0.04, 1.9, 2.52, 0.14), box(0.66, 0.24, 0.03, 2.45, 0.22, 0.94), box(0.66, 0.24, 0.03, 2.45, 0.22, -0.94),
+    box(0.58, 0.58, 0.03, -2.5, 0.72, 0.58), box(0.58, 0.58, 0.03, -2.5, 0.72, -0.58), box(0.34, 0.05, 1.1, -2.62, 0.78), box(0.3, 0.5, 0.06, -2.4, 0.6),
     loft([[0.12, 0.3, 0.3, 0.55, 0.64], [-0.56, 0.3, 0.3, 0.55, 0.66]]),
     new T.TorusGeometry(0.3, 0.045, 6, 18, Math.PI).rotateX(Math.PI / 2).rotateY(Math.PI / 2).translate(-0.12, 0.88, 0), box(0.05, 0.3, 0.05, 0.18, 0.74),
   ]);
-  const rings = join(wheels.map(([x, r, z, w]) => new T.TorusGeometry(r * 0.76, 0.035, 6, 22).translate(x, r, z + Math.sign(z) * (w / 2 + 0.01))));
+  const rings = join(wheels.map(([x, r, z, w]) => new T.TorusGeometry(r * 0.74, 0.02, 6, 26).translate(x, r, z + Math.sign(z) * (w / 2 + 0.01))));
   return { body, dark, rings };
 }

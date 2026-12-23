@@ -118,7 +118,7 @@ export class Track {
       this.car(ctx, size * (car.me ? 1.65 : 1.25), car.colour, car.me);
       ctx.restore();
     }
-    ctx.font = `italic 800 13px Mona`; ctx.textBaseline = "middle";
+    ctx.font = `600 13px Mona`; ctx.textBaseline = "middle";
     for (const car of cars) {
       if (!car.label) continue;
       const [x, y, a] = this.at(car.progress);

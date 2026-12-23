@@ -1,5 +1,5 @@
 // The two charts of the race: finishing places as bars, and the chances of winning as a river.
-import { mix, textOn } from "./teams.js";
+import { mix } from "./teams.js";
 
 const f = (x) => x.toFixed(1);
 
@@ -48,7 +48,7 @@ export function drawTrace(box, { mine, real, from, race, stops, events, tyre }, 
   svg += `<text x="${left}" y="${h - 4}">Start</text>`;
   for (const e of events) {
     const a = x(e.lap - 1), b = x(Math.min(total, e.lap - 1 + e.laps));
-    svg += `<rect x="${f(a)}" y="6" width="${f(b - a)}" height="${h - foot - 6}" fill="#ffc800" opacity=".3"/><text class="on" x="${f((a + b) / 2)}" y="0" text-anchor="middle">${e.kind}</text>`;
+    svg += `<rect x="${f(a)}" y="6" width="${f(b - a)}" height="${h - foot - 6}" fill="#f0c02c" opacity=".3"/><text class="on" x="${f((a + b) / 2)}" y="0" text-anchor="middle">${e.kind}</text>`;
   }
   const me = known(mine), them = real && known(real);
   svg += `<path d="${path(me, "low")}${path(me, "high", true)}z" fill="var(--mark)" opacity=".17"/>`;
@@ -74,7 +74,7 @@ export function drawTrace(box, { mine, real, from, race, stops, events, tyre }, 
 
 const pen = document.createElement("canvas").getContext("2d");
 function wideness(text, size) {
-  pen.font = `italic 850 ${size}px Mona`; pen.fontStretch = "condensed";
+  pen.font = `600 ${size}px Mona`;
   return pen.measureText(text).width;
 }
 
@@ -108,8 +108,8 @@ export function drawRiver(box, site, { onPick, moment }) {
     const d = race.drivers[i], size = (p) => (i >= 0 ? p.win[i] : Math.max(0, 1 - order.reduce((s, k) => s + p.win[k], 0)));
     const from = floor.map((v) => v * high), to = points.map((p, k) => (floor[k] + size(p)) * high);
     const colour = d ? (d.second ? mix(d.colour, "#ffffff", 0.52) : d.colour) : "#4b4e54";
-    svg += `<path d="M${f(x[0])} ${f(from[0])}${curve(x, from)}L${f(x.at(-1))} ${f(to.at(-1))}${curve(x, to, true)}z" fill="${colour}" stroke="#000" stroke-width="2.5" stroke-linejoin="round"/>`;
-    labels += label(d ? d.last : "Everyone else", x, from, to, textOn(colour), small);
+    svg += `<path d="M${f(x[0])} ${f(from[0])}${curve(x, from)}L${f(x.at(-1))} ${f(to.at(-1))}${curve(x, to, true)}z" fill="${mix(colour, "#0e1013", d ? 0.58 : 0.72)}"/><path d="M${f(x[0])} ${f(from[0])}${curve(x, from)}" fill="none" stroke="${d ? colour : "#6b717a"}" stroke-width="2"/>`;
+    labels += label(d ? d.last : "Everyone else", x, from, to, "#fff", small);
     floor = to.map((v) => v / high);
   }
   const names = { SC: "Safety car", VSC: "Virtual safety car", RED: "Red flag" };
@@ -119,8 +119,8 @@ export function drawRiver(box, site, { onPick, moment }) {
     let end = lap;
     while (end < laps.length && laps[end].state === kind) end++;
     if (kind) {
-      const colour = kind === "RED" ? "#ff2d3d" : "#ffc800", text = small ? kind.replace("RED", "Red") : names[kind], a = at(lap), wide = Math.max(5, at(end) - a);
-      svg += `<path d="M${f(a)} -7h${f(wide)}" stroke="${colour}" stroke-width="6"/>`;
+      const colour = kind === "RED" ? "#e8404a" : "#f0c02c", text = small ? kind.replace("RED", "Red") : names[kind], a = at(lap), wide = Math.max(5, at(end) - a);
+      svg += `<path d="M${f(a)} -6h${f(wide)}" stroke="${colour}" stroke-width="3"/>`;
       const place = Math.min(a, w - (small ? 34 : 130));
       if (place > free) { svg += `<text class="on" x="${f(Math.max(small ? 0 : 0, place))}" y="-17">${text}</text>`; free = place + (small ? 40 : text.length * 8 + 14); }
     }
@@ -128,7 +128,7 @@ export function drawRiver(box, site, { onPick, moment }) {
   }
   for (let lap = small ? 20 : 10; lap <= total - 3; lap += small ? 20 : 10) svg += `<text x="${f(at(lap))}" y="${h - 8}" text-anchor="middle">${lap}</text>`;
   svg += `<text x="${small ? 18 : 24}" y="${h - 8}">Start</text>`;
-  box.innerHTML = `<svg viewBox="0 -${head} ${w} ${h + head}" role="img" aria-label="Chance of winning during the race. ${race.drivers[winner].last} won.">${svg}<g pointer-events="none">${labels}</g><g id="cross" visibility="hidden" pointer-events="none"><path d="M0 0V${high}" stroke="#000" stroke-width="6"/><path d="M0 0V${high}" stroke="#fff" stroke-width="2.5"/></g></svg>`;
+  box.innerHTML = `<svg viewBox="0 -${head} ${w} ${h + head}" role="img" aria-label="Chance of winning during the race. ${race.drivers[winner].last} won.">${svg}<g pointer-events="none">${labels}</g><g id="cross" visibility="hidden" pointer-events="none"><path d="M0 0V${high}" stroke="#fff" stroke-width="1.5"/></g></svg>`;
 
   // The list beside it shows the moment under the pointer, or the start.
   const cross = box.querySelector("#cross"), view = box.querySelector("svg");
@@ -147,7 +147,7 @@ export function drawRiver(box, site, { onPick, moment }) {
 // Puts a name where its colour has room for it, as large as possible, or leaves it out.
 function label(text, x, from, to, colour, small) {
   const inside = (v, px) => { let k = 1; while (k < x.length - 1 && x[k] < px) k++; return v[k - 1] + ((v[k] - v[k - 1]) * (px - x[k - 1])) / (x[k] - x[k - 1]); };
-  for (let size = small ? 30 : 64; size >= (small ? 14 : 17); size -= size > 30 ? 4 : 2) {
+  for (let size = small ? 17 : 21; size >= (small ? 13 : 14); size -= 2) {
     const wide = wideness(text, size) + size * 0.5;
     let best = null;
     for (let left = small ? 14 : 24; left + wide < x.at(-1) - 12; left += 10) {
@@ -155,7 +155,7 @@ function label(text, x, from, to, colour, small) {
       for (let k = 0; k <= 8; k++) { const px = left + (wide * k) / 8; top = Math.max(top, inside(from, px)); bottom = Math.min(bottom, inside(to, px)); }
       if (bottom - top > size * 1.02 && (!best || bottom - top > best.room)) best = { room: bottom - top, left, y: (top + bottom) / 2 };
     }
-    if (best) return `<text x="${f(best.left + size * 0.25)}" y="${f(best.y + size * 0.35)}" style="fill:${colour};font:italic 850 condensed ${size}px Mona">${text}</text>`;
+    if (best) return `<text x="${f(best.left + size * 0.25)}" y="${f(best.y + size * 0.35)}" style="fill:${colour};font:600 ${size}px Mona">${text}</text>`;
   }
   return "";
 }

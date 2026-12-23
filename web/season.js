@@ -34,22 +34,22 @@ function draw(box, { drivers, moments }, current, openRace) {
   for (const i of [...shown].reverse()) {
     const points = moments.map((m, k) => [x(k), y(m.chance[i])]);
     const line = points.map(([a, b], k) => { if (!k) return `M${f(a)} ${f(b)}`; const [c, d] = points[k - 1], half = (a - c) / 2.4; return `C${f(c + half)} ${f(d)} ${f(a - half)} ${f(b)} ${f(a)} ${f(b)}`; }).join("");
-    svg += `<path d="${line}" fill="none" stroke="#000" stroke-width="${i ? 8 : 11}"/><path d="${line}" fill="none" stroke="${colour[i]}" stroke-width="${i ? 3.5 : 6}" stroke-linecap="round"/>`;
+    svg += `<path d="${line}" fill="none" stroke="var(--panel)" stroke-width="${i ? 5 : 7}"/><path d="${line}" fill="none" stroke="${colour[i]}" stroke-width="${i ? 2 : 3.5}" stroke-linecap="round"/>`;
   }
   // The name stands at the highest point that is still free.
   for (const i of shown) {
-    const size = i ? (small ? 17 : 22) : small ? 24 : 34, wide = drivers[i].last.length * size * 0.44;
+    const size = i ? (small ? 14 : 16) : small ? 17 : 21, wide = drivers[i].last.length * size * 0.56;
     const spots = moments.map((m, k) => [k, m.chance[i]]).sort((a, b) => b[1] - a[1]).slice(0, 9);
     for (const [k, v] of spots) {
       const a = Math.max(left + 4, Math.min(w - right - wide - 4, x(k) - wide / 2)), b = v > 0.86 ? y(v) + size + 9 : y(v) - 12, room = [a - 5, b - size * 0.8, a + wide + 5, b + 5];
       const cut = shown.some((j) => moments.some((m, q) => { const px = x(q), py = y(m.chance[j]); return px > room[0] && px < room[2] && py > room[1] - 3 && py < room[3] + 3; }));
       if (v < 0.05 || cut || placed.some((p) => room[0] < p[2] && room[2] > p[0] && room[1] < p[3] && room[3] > p[1])) continue;
       placed.push(room);
-      names += `<text x="${f(a)}" y="${f(b)}" style="fill:${colour[i]};stroke:#000;stroke-width:5;paint-order:stroke;font:italic 850 condensed ${size}px Mona">${drivers[i].last}</text>`;
+      names += `<text x="${f(a)}" y="${f(b)}" style="fill:${colour[i]};stroke:var(--panel);stroke-width:5;paint-order:stroke;font:600 ${size}px Mona">${drivers[i].last}</text>`;
       break;
     }
   }
-  if (!names.includes(`>${drivers[0].last}<`)) names += `<text x="${w - right}" y="${f(y(1) + 34)}" text-anchor="end" style="fill:${colour[0]};stroke:#000;stroke-width:5;paint-order:stroke;font:italic 850 condensed 24px Mona">${drivers[0].last}</text>`;
+  if (!names.includes(`>${drivers[0].last}<`)) names += `<text x="${w - right}" y="${f(y(1) + 34)}" text-anchor="end" style="fill:${colour[0]};stroke:var(--panel);stroke-width:5;paint-order:stroke;font:600 24px Mona">${drivers[0].last}</text>`;
   box.innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Chance to become champion after every race. ${drivers[0].last} won the title.">${svg}${names}<g class="cross" visibility="hidden" pointer-events="none"><path d="M0 ${top}V${h - foot}" stroke="#fff" stroke-width="2"/></g></svg>`;
 
   const view = box.firstChild, cross = view.querySelector(".cross");

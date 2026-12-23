@@ -1,6 +1,10 @@
 import { continueFrom, startFrom } from "./sim.js";
 import { Track } from "./track.js";
-import { World } from "./world.js";
+import { driverOf, keep, load, raceOf, save, seedOf, today } from "./day.js";
+import { setupMap, showMap } from "./map.js";
+import { showCalls } from "./calls.js";
+import { showWhy } from "./why.js";
+import { showCircuit } from "./circuits.js";
 import { day, drawing, pickDriver, pickRace, place, setupPicker } from "./picker.js";
 import { paintOf } from "./teams.js";
 import { drawPlaces, drawRiver, drawTrace } from "./charts.js";
@@ -20,9 +24,16 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const app = { site: null, driver: 0, from: 0, plan: null, grid: 0, events: [], game: null, speed: "1", show: "plan", clock: 0, playing: !calm, record: null, seed: 3 };
 
-// The circuit in 3D, or flat where the browser has no WebGL.
+// The circuit in 3D, or flat where the browser has no WebGL. It is by far the largest part of the
+// page, so everything else can be used before it has arrived.
 let world = null, track = null;
-try { world = new World($("track"), $("labels")); } catch { track = new Track($("track")); $("views").hidden = true; }
+import("./world.js").then(({ World }) => { world = new World($("track"), $("labels")); }).catch(() => { track = new Track($("track")); $("views").hidden = true; }).then(() => {
+  $("film-it").hidden = !world || !canFilm();
+  if (!app.site) return;
+  (world || track).setOutline(app.site.outline);
+  if (app.glow) world?.setDriver(app.glow);
+  setSpace();
+});
 
 // --- The simulations run in the background. Only the newest answer of each kind counts. ---
 const worker = new Worker("worker.js", { type: "module" });
@@ -51,15 +62,17 @@ async function loadRace(id, wanted) {
   const same = drivers.findIndex((d) => d.code === code);
   app.driver = same >= 0 ? same : drivers.findIndex((d) => d.finish === 1);
   $("race-button").innerHTML = `${drawing(site.outline.filter((_, i) => i % 3 === 0), 58, 44)}<span><b>${site.race.name.replace("Grand Prix", "GP")}</b><span>${day(site.date)}</span></span>`;
+  $("ticks").innerHTML = Array.from({ length: Math.floor((site.race.total - 3) / 5) }, (_, k) => 5 * (k + 1)).map((lap) => `<span${lap % 10 ? ' class="half"' : ""} style="left:${(100 * lap) / site.race.total}%">${lap}</span>`).join("");
   $("from").max = site.race.total - 6;
   $("from").style.width = `calc(${(100 * (site.race.total - 6)) / site.race.total}% + 18px)`;       // so that the handle stands at its lap
-  (world || track).setOutline(site.outline);
+  (world || track)?.setOutline(site.outline);
   buildTower();
   drawRiver($("river"), site, { onPick: takeOver, moment: $("moment") });
   const winner = drivers.find((d) => d.finish === 1);
   $("river-title").textContent = `How ${winner.last} won in ${site.place}`;
   chooseDriver(wanted);
   showSeason(site, openRace).catch(() => { $("title").hidden = true; });
+  drawCircuit();
   raceChanged();
 }
 
@@ -70,9 +83,9 @@ async function openRace(id) {
 
 function chooseDriver(wanted) {
   const d = app.site.race.drivers[app.driver], paint = paintOf(d.team, Number(String(app.site.race.id).slice(0, 4)));
-  for (const [name, value] of [["--floor", paint.floor], ["--on", paint.text], ["--mark", paint.mark]]) document.documentElement.style.setProperty(name, value);
-  document.querySelector("meta[name=theme-color]").content = paint.floor;
-  world?.setDriver(d.number, paint);
+  for (const [name, value] of [["--glow", paint.glow], ["--on", paint.on], ["--mark", paint.mark]]) document.documentElement.style.setProperty(name, value);
+  app.glow = paint.glow;
+  world?.setDriver(paint.glow);
   $("driver-button").innerHTML = `<strong>${d.number}</strong><span><b><span class="first">${d.first} </span>${d.last}</b><span>${d.teamName}</span></span>`;
   app.from = Math.min(wanted?.from || 0, app.site.race.total - 6);
   app.grid = Math.min(wanted?.grid || 0, app.site.race.drivers.length) || d.grid;
@@ -82,8 +95,18 @@ function chooseDriver(wanted) {
   if (wanted?.plan) app.plan = wanted.plan;
   drawStrip($("real-strip"), app.site.plans[app.driver] || rainPlan(), false);
   $("copy-real").disabled = !app.site.plans[app.driver];
+  drawWhy();
   changed();
 }
+
+// The parts of the page that explain the race to the chosen driver.
+const drawWhy = () => {
+  const tools = { tip, pick: (i) => { app.driver = i; chooseDriver(); } };
+  showWhy(app.site, app.driver, tools).catch(() => { $("why").hidden = true; });
+  showCalls(app.site, app.driver, tools).catch(() => { $("calls").hidden = true; });
+};
+
+const drawCircuit = () => showCircuit(app.site, { tip, open: openRace }).catch(() => { $("circuit").hidden = true; });
 
 const copy = (x) => (x ? JSON.parse(JSON.stringify(x)) : null);
 
@@ -255,12 +278,14 @@ function current() {
 }
 const legal = (plan) => new Set([plan.start, ...plan.stops.map((s) => s.tyre)]).size > 1;
 
+const pastStops = () => (app.from ? app.plan.stops.filter((s) => s.lap <= app.from) : []);
+
 async function changed(dragging = false) {
   drawStrip($("strip"), app.plan, true);
   drawEvents(); drawGrid(); showFrom();
   $("add-stop").disabled = app.plan.stops.length >= 4;
   const race = current(), plans = { [app.driver]: app.plan }, real = app.site.plans[app.driver];
-  if (!dragging) { showOnTrack(race, plans); remember(); showPlans(); }
+  if (!dragging) { showOnTrack(race, plans); remember(); showPlans(); showMap(race, app.driver, app.plan, pastStops()); }
   for (const runs of dragging ? [FAST_RUNS] : [FAST_RUNS, FULL_RUNS]) {
     const mine = await work("mine", { kind: "simulate", race, options: { runs, plans, seed: app.seed, follow: app.driver } });
     const theirs = real && await work("theirs", { kind: "simulate", race, options: { runs, plans: { [app.driver]: real }, seed: app.seed, follow: app.driver } });
@@ -325,7 +350,7 @@ function inWords(a, b, d) {
 function search() {
   const key = `${app.site.race.id} ${app.driver} ${app.from} ${app.grid} ${JSON.stringify(app.events)}`, driver = app.driver, from = app.from;
   if (app.search?.key === key) return app.search.found;
-  const past = from ? app.plan.stops.filter((s) => s.lap <= from) : [], start = app.plan.start;
+  const past = pastStops(), start = app.plan.start;
   const found = work("best", { kind: "best", race: current(), driver, options: { runs: 700, seed: app.seed } })
     .then((best) => best.map((b) => ({ ...b, plan: { start: from ? start : b.plan.start, stops: [...past, ...b.plan.stops] } })));
   app.search = { key, found };
@@ -381,7 +406,7 @@ function asked() {
   const plan = parts.length && !parts[0][1] ? { start: LETTERS.indexOf(parts[0][2]), stops: parts.slice(1, 5).map((p) => ({ lap: +p[1], tyre: LETTERS.indexOf(p[2]) })) } : null;
   const rising = plan?.stops.every((s, i) => s.lap > (plan.stops[i - 1]?.lap || 0));
   const seed = parseInt(q.get("live"), 36), beat = parseInt(q.get("beat"));
-  return { live: seed >= 0 && seed < 1e9 && beat > 0 && beat < 30 ? { seed, beat } : null, race: q.get("race"), driver: q.get("driver"), from: parseInt(q.get("from")) || 0, plan: rising ? plan : null, grid: Math.max(0, parseInt(q.get("grid")) || 0),
+  return { day: q.has("day"), live: seed >= 0 && seed < 1e9 && beat > 0 && beat < 30 ? { seed, beat } : null, race: q.get("race"), driver: q.get("driver"), from: parseInt(q.get("from")) || 0, plan: rising ? plan : null, grid: Math.max(0, parseInt(q.get("grid")) || 0),
     events: [...(q.get("sc") || "").matchAll(/(\d+)(V?)/g)].slice(0, 4).map((m) => ({ lap: +m[1], kind: m[2] ? "VSC" : "SC" })).filter((e) => e.lap > 1).sort((a, b) => a.lap - b.lap) };
 }
 
@@ -436,7 +461,7 @@ function frame(now) {
       if (world) {
         world.draw(cars, step);
         if (app.film && !app.film(now, world.mode === "car" ? wholeView() : world.free, world.shown, clock)) app.film = null;
-      } else track.draw(cars.map((c, i) => ({ ...c, label: c.me || !i ? c.label : "" })).reverse().sort((x, y) => x.me - y.me));
+      } else track?.draw(cars.map((c, i) => ({ ...c, label: c.me || !i ? c.label : "" })).reverse().sort((x, y) => x.me - y.me));
       $("axis").style.setProperty("--at", `${Math.min(100, (100 * clock) / app.site.race.total)}%`);
     }
     if (lap !== towerLap || app.fresh !== app.record) { towerLap = lap; app.fresh = app.record; updateTower(a, lap); }
@@ -480,13 +505,13 @@ function goLive(challenge = null) {
   race.drivers = race.drivers.map((x, i) => (i === app.driver ? { ...x, retire: 0 } : x));       // your own car always holds
   if (world && world.mode !== "circuit") $("view-circuit").click();
   $("strategy").classList.add("live"); $("strategy").classList.remove("over");
-  document.querySelector("h1").innerHTML = "<span>Your race.</span> <span>Your call.</span>";
+  document.querySelector("h1").innerHTML = "Your race, your&nbsp;call.";
   document.querySelector(".deck:not(.game)").hidden = true; $("game").hidden = false;
   app.game = null; app.waiting = { race, challenge, usual: work("usual", { kind: "simulate", race, options: { runs: 1500, seed: 11 } }) };
   app.record = realRecord().slice(0, 1).map((r) => ({ ...r, cars: race.drivers.map((x, i) => ({ i, gap: x.grid * 0.25, tyre: -1, age: 0 })).sort((a, b) => a.gap - b.gap) }));
   app.grids = race.drivers.map((x) => x.grid); app.clock = 0; setPlaying(false);
-  $("game-place").innerHTML = `<strong class="figure">P${app.grid}</strong><span>${d.last} starts ${ordinal(app.grid)}. You call the pit stops.</span>${challenge ? `<small>The same race as your friend’s, with the same luck.</small>` : ""}`;
-  $("radio").textContent = challenge ? `Your friend finished ${ordinal(challenge.beat)} in this race. Choose a tyre and do better.` : "Choose the tyre for the start. Then watch the gaps, listen to the radio and stop at the right moment.";
+  $("game-place").innerHTML = `<strong class="figure">P${app.grid}</strong><span>${d.last} starts ${ordinal(app.grid)}. You call the pit stops.</span>${challenge ? `<small>${challenge.day ? "Today everybody gets this race, with the same luck." : "The same race as your friend’s, with the same luck."}</small>` : ""}`;
+  $("radio").textContent = challenge?.day ? `The race of the day: ${d.last} in ${app.site.place}. Your first try counts. Choose the tyre for the start.` : challenge ? `Your friend finished ${ordinal(challenge.beat)} in this race. Choose a tyre and do better.` : "Choose the tyre for the start. Then watch the gaps, listen to the radio and stop at the right moment.";
   $("box-title").textContent = "Start on"; $("box-note").textContent = "Pressing one starts the race.";
   $("game-facts").innerHTML = ""; $("game-strip").replaceChildren();
   $("game-play").hidden = $("speeds").hidden = true;
@@ -563,6 +588,10 @@ async function endGame() {
     : `<strong class="figure">Out</strong><span>${r.unfair ? "Disqualified: you used only one kind of tyre." : "The car broke down. That is racing."}</span>`;
   $("radio").textContent = !r.place ? "Try it again?" : r.place === 1 ? `You win the ${app.site.race.name}!` : r.place <= 3 ? `The podium! ${place} place for ${d.last}.` : r.place <= 10 ? `${place} place, in the points.` : `${place} place. No points today.`;
   if (beat && r.place) $("radio").textContent = r.place < beat ? `${place}! You beat your friend, who finished ${ordinal(beat)}.` : r.place === beat ? `${place}, exactly like your friend.` : `${place}. Your friend still leads with ${ordinal(beat)}.`;
+  const date = app.waiting.challenge?.day, had = load(), first = date && had?.date !== date;
+  if (first) { save(keep(had, date, r.place, r.better)); drawDay(); }
+  const kept = date && load();
+  if (date) $("radio").textContent += first && kept?.row > 1 ? ` That is day ${kept.row} in a row.` : had?.date === date ? ` Your first try counts: ${had.place ? ordinal(had.place) : "out"}.` : " A new race waits tomorrow.";
   $("strategy").classList.add("over"); setPlaying(false);
   $("game-facts").innerHTML = "";
   $("game-play").hidden = $("speeds").hidden = true;
@@ -572,7 +601,11 @@ async function endGame() {
   box.replaceChildren(
     button("Race again", () => { box.replaceChildren(); goLive(); }),
     button("Study this strategy", () => { box.replaceChildren(); app.plan = copy(game.plan); leaveGame(); changed(); }),
-    ...(r.place ? [button("Challenge a friend", async (b) => {
+    ...(date && kept ? [button("Share your result", async (b) => {
+      const score = kept.place ? `${ordinal(kept.place)} with ${d.last} in ${app.site.place}${kept.better === null ? "" : `, better than ${Math.round(100 * kept.better)}% of the computer’s races`}` : `out with ${d.last} in ${app.site.place}`;
+      try { await navigator.clipboard.writeText(`Undercut, race of the day, ${day(date)}: ${score}.${kept.row > 1 ? ` ${kept.row} days in a row.` : ""} Same race, same luck for everybody: ${location.origin}${location.pathname}?day`); b.textContent = "Copied. Paste it anywhere"; } catch { b.textContent = "Copying is not allowed here"; }
+    })] : []),
+    ...(r.place && !date ? [button("Challenge a friend", async (b) => {
       const q = new URLSearchParams({ race: app.site.race.id, driver: d.code, grid: started, live: game.seed.toString(36), beat: r.place });
       const link = `${location.origin}${location.pathname}?${q}`;
       try { await navigator.clipboard.writeText(`I finished ${ordinal(r.place)} with ${d.last} in the ${app.site.race.name}. Same race, same luck: can you do better? ${link}`); b.textContent = "Copied. Paste it to a friend"; } catch { b.textContent = "Copying is not allowed here"; }
@@ -594,13 +627,13 @@ function question(d) {
 function filmIt() {
   if (app.film || !app.shown) return;
   const d = app.site.race.drivers[app.driver], paint = paintOf(d.team, Number(String(app.site.race.id).slice(0, 4))), [all, realAll] = app.shown, button = $("film-it"), { total } = app.site.race;
-  const { goal, words } = aim(all, realAll), edges = [0, ...app.plan.stops.map((s) => s.lap), total], colours = ["#ff2d3d", "#ffc800", "#ffffff", "#1fae5b"];
+  const { goal, words } = aim(all, realAll), edges = [0, ...app.plan.stops.map((s) => s.lap), total], colours = ["#e8404a", "#f0c02c", "#e4e7ea", "#2fa866"];
   const real = realAll && JSON.stringify(app.plan) !== JSON.stringify(app.site.plans[app.driver]);
   setPlaying(true);
   button.disabled = true; button.textContent = "Filming…";
   $("strategy").scrollIntoView();
   app.film = film($("track"), {
-    floor: paint.floor, on: paint.text, title: question(d), total, chance: percent(all[app.driver][goal]).replace("under ", "<"),
+    accent: paint.glow, on: paint.on, title: question(d), total, chance: percent(all[app.driver][goal]).replace("under ", "<"),
     words: `chance that ${d.last} ${words}`, compare: real ? `${percent(realAll[app.driver][goal])} with the real strategy` : `${app.site.race.name} ${String(app.site.race.id).slice(0, 4)}`,
     stints: [app.plan.start, ...app.plan.stops.map((s) => s.tyre)].map((t, i) => ({ from: edges[i], to: edges[i + 1], colour: colours[t], name: NAME[t] })),
     events: app.events.map((e) => ({ lap: e.lap, laps: longest(e.kind) })), address: (location.host + location.pathname).replace(/\/$/, ""),
@@ -618,12 +651,13 @@ function setSpace() {
   const stage = $("strategy").getBoundingClientRect(), rect = (s) => document.querySelector(s).getBoundingClientRect(), deck = rect(".deck:not([hidden])"), intro = rect(".intro"), high = deck.top - stage.top;
   if (narrow.matches) $("strategy").style.setProperty("--canvas", `${high}px`); else $("strategy").style.removeProperty("--canvas");
   const rows = app.site?.race.drivers.length || 22;
-  document.querySelector(".tower").style.setProperty("--row", narrow.matches ? "26px" : `${Math.max(17, Math.min(25, (high - 76 - 64) / rows))}px`);
+  document.querySelector(".tower").style.setProperty("--row", narrow.matches ? "26px" : `${Math.max(14, Math.min(26, (high - 76 - 54) / rows))}px`);
   const view = world || track;
+  if (!view) return;
   view.resize();
   if (narrow.matches) return view.setFree({ x: 26, y: intro.bottom - stage.top + 34, w: stage.width - 52, h: deck.top - intro.bottom - 60 });
   const left = intro.right + 6, right = rect(".tower").left - 34;
-  view.setFree({ x: left, y: 92, w: right - left, h: high - 92 - 34 });
+  view.setFree({ x: left, y: 100, w: right - left, h: high - 100 - 46 });
 }
 
 // --- One tooltip for all charts ---
@@ -645,9 +679,24 @@ addEventListener("resize", () => {
   if (innerWidth === width) return;
   width = innerWidth;
   drawRiver($("river"), app.site, { onPick: takeOver, moment: $("moment") });
-  showSeason(app.site, openRace);
+  showSeason(app.site, openRace); drawWhy(); drawCircuit();
   if (app.shown) outcome(...app.shown);
+  showMap(current(), app.driver, app.plan, pastStops());
 });
+
+// --- The race of the day (web/day.js) ---
+function drawDay() {
+  const date = today(), race = raceOf(date, races), kept = load(), done = kept?.date === date;
+  $("day-button").hidden = false;
+  $("day-button").innerHTML = `<strong>${+date.slice(8)}</strong><span><b>Race of the day</b><span>${done ? `You finished ${kept.place ? ordinal(kept.place) : "nowhere"}` : race.name.replace("Grand Prix", "GP")}</span></span>`;
+}
+async function goDay() {
+  const date = today(), race = raceOf(date, races);
+  if (String(app.site.race.id) !== String(race.id)) await loadRace(race.id);
+  app.driver = driverOf(date, app.site.race.drivers); app.events = [];
+  chooseDriver();
+  goLive({ seed: seedOf(date), day: date });
+}
 
 // --- Buttons ---
 setupPicker();
@@ -663,14 +712,14 @@ $("real-strip").onpointerdown = (e) => {                               // go to 
   to(e); addEventListener("pointermove", to); addEventListener("pointerup", stop); addEventListener("pointercancel", stop);
 };
 for (const [id, mode] of [["view-circuit", "circuit"], ["view-car", "car"]]) $(id).onclick = () => {
+  if (!world) return;
   world.mode = mode; world.spin = world.lean = 0;
   $("strategy").classList.toggle("riding", mode === "car");
   $("view-circuit").setAttribute("aria-pressed", mode === "circuit"); $("view-car").setAttribute("aria-pressed", mode === "car");
 };
 new IntersectionObserver(([e]) => (app.inView = e.isIntersecting)).observe($("track"));
-$("film-it").hidden = !world || !canFilm();
 $("film-it").onclick = filmIt;
-$("go-live").onclick = () => goLive(); $("game-leave").onclick = leaveGame; $("game-play").onclick = () => setPlaying(!app.playing);
+$("day-button").onclick = goDay; $("go-live").onclick = () => goLive(); $("game-leave").onclick = leaveGame; $("game-play").onclick = () => setPlaying(!app.playing);
 document.querySelectorAll(".box-now [data-tyre]").forEach((b) => (b.onclick = () => pressTyre(+b.dataset.tyre)));
 document.querySelectorAll("[data-speed]").forEach((b) => (b.onclick = () => { app.speed = b.dataset.speed; document.querySelectorAll("[data-speed]").forEach((o) => o.setAttribute("aria-pressed", o === b)); }));
 $("add-stop").onclick = addStop;
@@ -712,14 +761,16 @@ setupCamera({
 });
 
 // --- Start ---
-const live = await (await fetch("data/live.json")).json();
-const races = await (await fetch("data/index.json")).json();
+const [live, races] = await Promise.all(["data/live.json", "data/index.json"].map(async (file) => (await fetch(file)).json()));
 setPlaying(app.playing);
 const wanted = asked();
 setSpace();
+setupMap({ tip, percent, use: (plan) => { app.plan = { start: app.from ? app.plan.start : plan.start, stops: [...pastStops(), ...copy(plan.stops)] }; changed(); } });
 await loadRace(races.some((r) => String(r.id) === wanted.race) ? wanted.race : races.at(-1).id, wanted);
+$("strategy").classList.remove("waiting");
 setSpace();
 document.fonts.ready.then(setSpace);
 requestAnimationFrame(frame);
-if (wanted.live) goLive(wanted.live);
+drawDay();
+if (wanted.day) goDay(); else if (wanted.live) goLive(wanted.live);
 showProof(tip).catch(() => { $("proof").hidden = true; });

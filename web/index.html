@@ -13,10 +13,14 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#14307f">
-<link rel="preload" href="fonts/mona-italic.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="theme-color" content="#0e1013">
 <link rel="preload" href="fonts/mona.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="lib/three.js" fetchpriority="low">
+<link rel="modulepreload" href="world.js" fetchpriority="low">
+<link rel="modulepreload" href="sim.js">
+<link rel="modulepreload" href="teams.js">
+<link rel="modulepreload" href="follow.js">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7'/><path d='M4 21h8l8-10h8' fill='none' stroke='%23fff' stroke-width='4'/><circle cx='16' cy='16' r='4.5' fill='%23ffc800'/></svg>">
 </head>
 <body>
@@ -33,16 +37,17 @@
 </header>
 
 <main>
-<section id="strategy" class="stage" aria-label="Strategy simulator">
+<section id="strategy" class="stage waiting" aria-label="Strategy simulator">
   <canvas id="track" aria-label="The circuit with the cars on it. Drag to turn it"></canvas>
   <div id="labels" class="labels" aria-hidden="true"></div>
   <div class="intro">
-    <h1><span>Move the pit&nbsp;stop.</span> <span>Change the&nbsp;race.</span></h1>
+    <h1><span>Move the pit stop.</span> See how the race changes.</h1>
     <div class="choices">
       <button type="button" id="race-button" class="choice" aria-haspopup="dialog"></button>
       <button type="button" id="driver-button" class="choice" aria-haspopup="dialog"></button>
       <div class="choice grid" role="group" aria-label="Starting place"><strong id="grid-place"></strong><span><b>Starting place</b><span id="grid-note"></span></span>
         <button type="button" id="grid-up" aria-label="Start one place further ahead">▲</button><button type="button" id="grid-down" aria-label="Start one place further back">▼</button></div>
+      <button type="button" id="day-button" class="choice" hidden></button>
     </div>
   </div>
   <aside class="tower" aria-label="Running order">
@@ -51,39 +56,39 @@
   </aside>
 
   <div class="deck">
-    <p id="verdict" class="verdict" aria-live="polite"></p>
-    <div class="desk">
-      <div class="play">
-        <button id="play" type="button" aria-label="Pause"></button>
-        <div class="switch" role="group" aria-label="What to show on the track">
-          <button type="button" id="show-plan" aria-pressed="true">Your race</button>
-          <button type="button" id="show-real" aria-pressed="false">Real race</button>
-        </div>
-        <div class="switch" role="group" aria-label="Where to look from" id="views">
-          <button type="button" id="view-circuit" aria-pressed="true">Circuit</button>
-          <button type="button" id="view-car" aria-pressed="false">Behind the car</button>
-        </div>
-        <button type="button" id="go-live" class="go-live">Race it live</button>
-        <span id="play-note" class="note" hidden></span>
+    <div class="play">
+      <button id="play" type="button" aria-label="Pause"></button>
+      <div class="switch" role="group" aria-label="What to show on the track">
+        <button type="button" id="show-plan" aria-pressed="true">Your race</button>
+        <button type="button" id="show-real" aria-pressed="false">Real race</button>
       </div>
-      <div class="rows">
-        <span class="row-name">Your strategy</span>
-        <div id="strip" class="strip"></div>
-        <span class="row-name" id="real-name">Real strategy</span>
-        <div id="real-strip" class="strip small" title="Click to see that lap"></div>
-        <span class="row-name">Safety car</span>
-        <div id="events" class="events"></div>
-        <label class="row-name" for="from">Take over</label>
-        <div class="from"><input id="from" type="range" min="0" value="0" step="1"><output id="from-text" for="from">before the start</output></div>
-        <div class="axis" id="axis" aria-hidden="true"><i id="playhead"></i></div>
+      <div class="switch" role="group" aria-label="Where to look from" id="views">
+        <button type="button" id="view-circuit" aria-pressed="true">Circuit</button>
+        <button type="button" id="view-car" aria-pressed="false">Behind the car</button>
+      </div>
+      <span id="play-note" class="note" hidden></span>
+      <div class="tools">
+        <button id="add-stop" type="button">Add a stop</button>
+        <button id="copy-real" type="button">Use the real one</button>
+        <button id="share" type="button">Copy link</button>
+        <button id="film-it" type="button" hidden title="Films ten seconds of what is on the circuit now, as a square video">Save a video</button>
+        <button id="go-live" type="button">Race it live</button>
+        <button id="best" type="button" class="strong">Find the best</button>
       </div>
     </div>
-    <div class="tools">
-      <button id="best" type="button" class="strong">Find the best</button>
-      <button id="add-stop" type="button">Add a stop</button>
-      <button id="copy-real" type="button">Use the real one</button>
-      <button id="share" type="button">Copy link</button>
-      <button id="film-it" type="button" title="Films ten seconds of what is on the circuit now, as a square video">Save a video</button>
+    <p id="verdict" class="verdict" aria-live="polite"></p>
+    <div class="rows">
+      <span class="row-name">Your strategy</span>
+      <div id="strip" class="strip"></div>
+      <span class="row-name" id="real-name">Real strategy</span>
+      <div id="real-strip" class="strip small" title="Click to see that lap"></div>
+      <span class="row-name">Safety car</span>
+      <div id="events" class="events"></div>
+      <label class="row-name" for="from">Take over</label>
+      <div class="from"><input id="from" type="range" min="0" value="0" step="1"><output id="from-text" for="from">before the start</output></div>
+      <span class="row-name">Lap</span>
+      <div id="ticks" class="ticks" aria-hidden="true"></div>
+      <div class="axis" id="axis" aria-hidden="true"><i id="playhead"></i></div>
     </div>
   </div>
 
@@ -122,6 +127,20 @@
     <div id="trace"></div>
     <p class="legend" id="trace-legend"></p>
   </div>
+  <div class="unfold">
+    <div class="heading"><h2>When to stop</h2><p class="lead" id="map-text"></p></div>
+    <div class="switch light" role="group" aria-label="Number of stops"><button type="button" id="map-one" aria-pressed="true">One stop</button><button type="button" id="map-two" aria-pressed="false">Two stops</button></div>
+    <div id="map"></div>
+    <p class="legend" id="map-legend"></p>
+  </div>
+  <div class="unfold" id="circuit" hidden>
+    <div class="heading"><h2 id="circuit-title"></h2><p class="lead" id="circuit-text"></p></div>
+    <div class="pair">
+      <div><h3>Seconds lost per lap as tyres get older</h3><div id="wear"></div></div>
+      <div><h3>Compared with the other circuits</h3><div id="traits"></div></div>
+    </div>
+    <p class="plans-note">Learned from every race since 2023 that came before this one. These are race laps, in which drivers also save their tyres. A faster car means one percent faster and half a second behind. Press a dot to open that race.</p>
+  </div>
 </section>
 
 <section id="race" class="night">
@@ -129,13 +148,23 @@
     <h2 id="river-title">Who was going to win?</h2>
     <p class="lead">The height of a colour is that driver’s chance of winning. It is worked out after every second lap, without knowing how the race ended. Click a moment to take over from there.</p>
   </div>
-  <div class="flow">
+  <div class="band flow">
     <div id="river"></div>
     <div id="moment" class="moment" aria-live="off"></div>
   </div>
+  <div class="band why" id="why" hidden>
+    <div class="heading"><h2 id="why-title"></h2><p class="lead" id="why-text"></p></div>
+    <div id="why-chart"></div>
+    <p class="legend" id="why-legend"></p>
+  </div>
+  <div class="band why" id="calls" hidden>
+    <div class="heading"><h2>Whose strategy worked?</h2><p class="lead" id="calls-text"></p></div>
+    <div id="calls-chart"></div>
+    <p class="legend">Every real strategy was raced 2,000 times with the safety cars that really came. Zero means as good as the strategies of the others, driven by the same car. Only drivers who finished on dry tyres are listed. Press a driver to choose them.</p>
+  </div>
 </section>
 
-<section id="title" class="title">
+<section id="title" class="night title">
   <div class="band">
     <div class="heading">
       <h2 id="title-title">The title fight</h2>
@@ -197,7 +226,7 @@
 
 <section id="parts" class="parts band">
   <div class="heading">
-    <h2>What is under the bodywork</h2>
+    <h2>How it works</h2>
     <p class="lead">Seven parts. They were trained beforehand, and the simulator, the camera and the language model run in your browser. There is no server behind this page.</p>
   </div>
   <table>
@@ -217,7 +246,7 @@
 
 <footer>
   <div class="band">
-    <p class="big">Undercut</p>
+    <p class="brand">Undercut</p>
     <div class="foot">
       <p>By Anshuman Chavan, developed with an AI coding assistant.</p>
       <p><a href="https://github.com/anshumann7773/f1-race-vision">Code and method on GitHub</a><br><a href="credits.html" id="credits">Photo credits</a></p>

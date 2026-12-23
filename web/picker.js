@@ -52,7 +52,7 @@ export function pickDriver(drivers, season, current, pick) {
   grid.append(...order.map(({ d, i }) => {
     const paint = paintOf(d.team, season);
     const t = tile(`<strong>${d.number}</strong><b>${d.first} ${d.last}</b><span>${d.retired ? "Retired" : `Finished ${place(d.finish)}`} from ${d.grid === 1 ? "pole" : place(d.grid)}</span>`, i === current, () => pick(i));
-    t.style.cssText = `--floor:${paint.floor};--on:${paint.text}`;
+    t.style.setProperty("--c", paint.glow);
     return t;
   }));
   open("Choose a driver", [grid]);

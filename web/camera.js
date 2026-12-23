@@ -62,7 +62,7 @@ async function showSaved(sample) {
   canvas.getContext("2d").drawImage(image, 0, 0);
   state.cars = sample.seen; state.source = "saved";
   $("samples").children[[...$("samples").children].findIndex((b) => b.querySelector("img").src.endsWith(`/${sample.file}`))]?.setAttribute("aria-pressed", "true");
-  document.fonts.load("italic 800 16px Mona").then(draw, draw);
+  document.fonts.load("600 16px Mona").then(draw, draw);
   showCars();
 }
 
@@ -373,16 +373,16 @@ function draw() {
     c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); c.setLineDash([]);
     [...$("handles").children].forEach((el, i) => { const p = [a, b][i]; el.style.left = `${p[0]}px`; el.style.top = `${p[1]}px`; });
   }
-  const large = f.w < 560 ? 12 : 16, tall = large + 9;
-  c.font = `italic 800 ${large}px Mona, sans-serif`; c.textBaseline = "middle";
+  const large = f.w < 560 ? 12 : 14, tall = large + 9;
+  c.font = `600 ${large}px Mona, sans-serif`; c.textBaseline = "middle";
   for (const car of state.cars) {
     const [d] = candidates(car), colour = d?.colour || "#ffffff";
     const x = f.x + car.box[0] * f.w, y = f.y + car.box[1] * f.h, w = (car.box[2] - car.box[0]) * f.w, h = (car.box[3] - car.box[1]) * f.h;
     corners(c, x, y, w, h, colour);
     const text = d && d.chance > 0.65 ? d.code : (d ? d.teamName : state.tools.teamName(car.team)) + (car.sure < 0.5 ? "?" : ""), wide = c.measureText(text).width + 24;
     const ty = y > 30 ? y - tall - 4 : y + 4;
-    c.fillStyle = "#000"; c.fillRect(x, ty, wide, tall);
-    c.fillStyle = colour; c.fillRect(x, ty, 5, tall);
+    c.fillStyle = "rgba(14,16,19,.9)"; c.beginPath(); c.roundRect(x, ty, wide, tall, 4); c.fill();
+    c.fillStyle = colour; c.fillRect(x + 6, ty + 6, 3, tall - 12);
     c.fillStyle = "#fff"; c.fillText(text, x + 14, ty + tall / 2 + 1);
   }
 }

@@ -25,14 +25,27 @@ function pick(shares, rand) {
   return 2;
 }
 
+// Math.tanh is slow, and the simulation needs it a million times a second. A table with straight
+// lines between its values is right to five digits.
+const STEP = 256, FAR = 8, TANH = Float64Array.from({ length: 2 * FAR * STEP + 2 }, (_, i) => Math.tanh(i / STEP - FAR));
+function tanh(x) {
+  if (x >= FAR) return 1;
+  if (x <= -FAR) return -1;
+  const at = (x + FAR) * STEP, i = at | 0;
+  return TANH[i] + (at - i) * (TANH[i + 1] - TANH[i]);
+}
+
 // The small neural network that has learned when teams stop (strategy/events.py: PitNet).
-export function pitChance([hidden, last], x) {
-  let sum = last.b[0];
-  for (let i = 0; i < hidden.b.length; i++) {
-    let h = hidden.b[i];
-    const row = hidden.w[i];
-    for (let j = 0; j < row.length; j++) h += row[j] * x[j];
-    sum += last.w[0][i] * Math.tanh(h);
+const flat = new WeakMap();                                        // its numbers in one row, which is faster to read
+export function pitChance(net, x) {
+  let numbers = flat.get(net);
+  if (!numbers) flat.set(net, (numbers = Float64Array.from([net[1].b[0], ...net[0].b.flatMap((b, i) => [net[1].w[0][i], b, ...net[0].w[i]])])));
+  let sum = numbers[0];
+  for (let at = 1; at < numbers.length;) {
+    const out = numbers[at++];
+    let h = numbers[at++];
+    for (let j = 0; j < x.length; j++) h += numbers[at++] * x[j];
+    sum += out * tanh(h);
   }
   return 1 / (1 + Math.exp(-sum));
 }
@@ -52,7 +65,7 @@ export function tyreLoss(curve, age) {
 // Drives one race. plans: {driver index: {start, stops: [{lap, tyre}]}}; everybody else follows the
 // learned behaviour. If record is given, every lap of every car is written into it. follow counts how
 // often one driver was in which place after each lap: {driver, counts}.
-// race.events are safety cars that come for certain: [{lap, kind: "SC" or "VSC"}].
+// race.events are safety cars that come for certain: [{lap, kind: "SC" or "VSC", laps: how long, if known}].
 export function drive(race, rand, plans = {}, record = null, follow = null) {
   const { total, base, drivers, tyres, pit, passing, neutral, nets } = race;
   const from = race.from || 0, curves = TYRES.map((t) => tyres[t]), wear = curves.map((c) => c[1]);
@@ -76,7 +89,7 @@ export function drive(race, rand, plans = {}, record = null, follow = null) {
   for (let lap = from + 1; lap <= total; lap++) {
     if (stateLeft > 0 && --stateLeft === 0) state = "";
     const event = race.events?.find((e) => e.lap === lap);
-    if (event) { state = event.kind; stateLeft = Math.max(2, Math.round(neutral[state.toLowerCase()].laps)); }
+    if (event) { state = event.kind; stateLeft = event.laps || Math.max(2, Math.round(neutral[state.toLowerCase()].laps)); }
     else if (!state && lap > 1 && lap < total - 1) {
       const r = rand();
       if (r < neutral.sc.rate) { state = "SC"; stateLeft = Math.max(2, Math.round(neutral.sc.laps * (0.6 + 0.8 * rand()))); }
