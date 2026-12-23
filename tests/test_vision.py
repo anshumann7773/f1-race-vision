@@ -4,6 +4,7 @@ import subprocess
 import numpy as np
 import pytest
 
+from tools.stamp import stamp
 from vision.detect import separate
 from vision.line import Passing, Standings, TimingLine
 from vision.track import Tracker, overlap
@@ -136,3 +137,9 @@ def test_a_part_of_a_car_is_no_second_car():
 
 def test_the_car_number_decides_between_team_mates():
     subprocess.run(["node", "tests/number.mjs"], check=True)
+
+
+def test_every_file_of_the_website_gets_a_new_address():
+    text = """import { a } from "./sim.js"; fetch(`data/${id}.json`); new Worker("worker.js"); import("https://cdn.example/x.js")"""
+    new = stamp(text, "854a5fe")
+    assert new == """import { a } from "./sim.js?v=854a5fe"; fetch(`data/${id}.json?v=854a5fe`); new Worker("worker.js?v=854a5fe"); import("https://cdn.example/x.js")"""

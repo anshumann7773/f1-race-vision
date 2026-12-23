@@ -28,6 +28,7 @@ jobs:
       url: ${{ steps.publish.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - run: python3 tools/stamp.py web "${GITHUB_SHA::7}"
       - uses: actions/upload-pages-artifact@v3
         with: {path: web}
       - id: publish
