@@ -11,7 +11,7 @@ def read(name):
 
 
 if __name__ == "__main__":
-    predictor, strategy, camera, standings = map(read, ("predictor", "strategy", "camera", "standings"))
+    predictor, strategy, camera, standings, title = map(read, ("predictor", "strategy", "camera", "standings", "title"))
     before = predictor["before_race"]
     during = strategy["during_race"]
     out = {
@@ -19,7 +19,7 @@ if __name__ == "__main__":
                    "model": before["model"], "grid": before["grid"], "seasons": before["seasons"]},
         "during": {"races": during["races"], "models": during["models"]},
         "stops": strategy["stops"], "places_off": strategy["before_race"]["places_off"],
-        "standings": standings,
+        "standings": standings, "title": title,
     }
     if (ROOT / "web" / "models" / "camera.json").exists():
         out["camera"] = camera

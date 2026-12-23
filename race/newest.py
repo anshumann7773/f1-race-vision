@@ -10,9 +10,9 @@ from .data import DATA, SUCCESSOR
 API = "https://api.jolpi.ca/ergast/f1"
 
 
-def ask(path: str) -> list:
+def ask(path: str, offset: int = 0) -> list:
     time.sleep(0.5)
-    request = Request(f"{API}/{path}.json?limit=100", headers={"User-Agent": "f1-race-vision"})
+    request = Request(f"{API}/{path}.json?limit=100&offset={offset}", headers={"User-Agent": "f1-race-vision"})
     return json.load(urlopen(request, timeout=30))["MRData"]["RaceTable"]["Races"]
 
 
