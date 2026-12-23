@@ -2,18 +2,18 @@
  "races": 41,
  "strategies": 709,
  "against_the_real_result": {
-  "places_per_place": 0.5124919749457948,
-  "low": 0.2593948082586553,
-  "high": 0.7581839521435428
+  "places_per_place": 0.5300488444594746,
+  "low": 0.25645951388970323,
+  "high": 0.809616905378137
  },
  "teams": {
   "2025": {
-   "apart": 0.15483417208849387,
-   "chance_if_all_equal": 0.909
+   "apart": 0.1362387881011903,
+   "chance_if_all_equal": 0.947
   },
   "2026": {
-   "apart": 0.3373101306734953,
-   "chance_if_all_equal": 0.008
+   "apart": 0.3551781724631895,
+   "chance_if_all_equal": 0.004
   }
  }
 }

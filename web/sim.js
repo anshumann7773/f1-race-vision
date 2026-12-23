@@ -84,14 +84,15 @@ export function drive(race, rand, plans = {}, record = null, follow = null) {
   let order = [...cars].filter((c) => !c.d.out).sort((a, b) => a.time - b.time);
   const gone = [];
   let state = race.state === "SC" || race.state === "VSC" ? race.state : "";
-  let stateLeft = state ? 2 : 0;
+  let stateLeft = state ? 2 : 0, since = state ? 1 : 0;           // laps still to come and laps already driven behind it
 
   for (let lap = from + 1; lap <= total; lap++) {
     if (stateLeft > 0 && --stateLeft === 0) state = "";
     const event = race.events?.find((e) => e.lap === lap);
-    if (event) { state = event.kind; stateLeft = event.laps || Math.max(2, Math.round(neutral[state.toLowerCase()].laps)); }
+    if (event) { state = event.kind; stateLeft = event.laps || Math.max(2, Math.round(neutral[state.toLowerCase()].laps)); since = 0; }
     else if (!state && lap > 1 && lap < total - 1) {
       const r = rand();
+      since = 0;
       if (r < neutral.sc.rate) { state = "SC"; stateLeft = Math.max(2, Math.round(neutral.sc.laps * (0.6 + 0.8 * rand()))); }
       else if (r < neutral.sc.rate + neutral.vsc.rate) { state = "VSC"; stateLeft = Math.max(1, Math.round(neutral.vsc.laps * (0.5 + rand()))); }
     }
@@ -151,7 +152,7 @@ export function drive(race, rand, plans = {}, record = null, follow = null) {
     }
     order.sort((a, b) => a.time - b.time);
 
-    if (state === "SC") {                                        // the field closes up
+    if (state === "SC" && since++ > 0) {                         // the field closes up, but not yet on the lap it comes out
       for (let k = 1; k < order.length; k++) {
         const most = order[k - 1].time + 0.9;
         if (order[k].time > most) order[k].time = Math.max(most, order[k].time - base * 0.35);
@@ -244,11 +245,14 @@ export function possiblePlans(race, driver, step = 4) {
   const kinds = (list) => list.reduce((bits, t) => bits | (1 << t), used);
   const twoKinds = (bits) => (bits & (bits - 1)) !== 0;
   const first = Math.max(from + 1, 6), last = total - 5;
+  // Every few laps, and the laps on which a safety car is known to come, because stops are cheaper then.
+  const cheap = (race.events || []).flatMap((e) => [e.lap, e.lap + 1]);
+  const laps = Array.from({ length: total }, (_, k) => k + 1).filter((lap) => lap >= first && lap <= last && ((lap - first) % step === 0 || cheap.includes(lap)));
   for (const start of starts) {
     if (from && twoKinds(kinds([start]))) plans.push({ start, stops: [] });
-    for (let a = first; a <= last; a += step) for (const t of [0, 1, 2]) {
+    for (const a of laps) for (const t of [0, 1, 2]) {
       if (twoKinds(kinds([start, t]))) plans.push({ start, stops: [{ lap: a, tyre: t }] });
-      for (let b = a + 10; b <= last; b += step * 2) for (const u of [0, 1, 2])
+      for (const b of laps) if (b >= a + 10 && ((b - a - 10) % (step * 2) < step || cheap.includes(b))) for (const u of [0, 1, 2])
         if (twoKinds(kinds([start, t, u]))) plans.push({ start, stops: [{ lap: a, tyre: t }, { lap: b, tyre: u }] });
     }
   }
@@ -256,12 +260,16 @@ export function possiblePlans(race, driver, step = 4) {
 }
 
 // First a quick look at every plan by tyre wear alone, then full races for the best ones. With a
-// final, the best few meet again in many more races, together with the plans in also. Without it, a
-// lucky plan can come out ahead of a better one.
+// final, the best three also try stops two laps earlier and later. Then the best few meet again in
+// many more races, together with the plans in also: otherwise a lucky plan can beat a better one.
 export function bestPlans(race, driver, { runs = 600, keep = 12, seed = 7, final = 0, finalRuns = 2500, also = [] } = {}) {
   const { total, base, tyres, pit } = race, from = race.from || 0, now = race.drivers[driver];
+  const price = (lap) => {                                       // what a stop costs there, compared with a normal lap
+    const event = (race.events || []).find((e) => lap >= e.lap && lap <= e.lap + 1);
+    return event ? pit[event.kind.toLowerCase()] : 1;
+  };
   const cost = (plan) => {
-    let seconds = plan.stops.length * pit.green, tyre = plan.start, age = from ? now.age : 0, k = 0;
+    let seconds = plan.stops.reduce((sum, s) => sum + pit.green * price(s.lap), 0), tyre = plan.start, age = from ? now.age : 0, k = 0;
     for (let lap = from + 1; lap <= total; lap++) {
       seconds += (base * tyreLoss(tyres[TYRES[tyre]], age)) / 100;
       age++;
@@ -280,9 +288,15 @@ export function bestPlans(race, driver, { runs = 600, keep = 12, seed = 7, final
     const result = simulate(race, { runs, plans: { [driver]: plan }, seed })[driver];
     return { plan, points: points(result), result };
   }).sort((a, b) => b.points - a.points);
-  const first = compare(chosen.map((c) => c.plan), runs, final ? seed + 1 : seed);
+  let first = compare(chosen.map((c) => c.plan), runs, final ? seed + 1 : seed);
   if (!final) return first;
-  const finalists = first.slice(0, final).map((b) => b.plan), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), near = [];
+  for (const { plan } of first.slice(0, 3)) plan.stops.forEach((_, k) => [-2, 2].forEach((by) => {
+    const moved = { ...plan, stops: plan.stops.map((s, i) => (i === k ? { ...s, lap: s.lap + by } : s)) }, laps = [from, ...moved.stops.map((s) => s.lap), total];
+    if (laps.every((lap, i) => !i || lap > laps[i - 1]) && ![...first.map((b) => b.plan), ...near].some((b) => same(b, moved))) near.push(moved);
+  }));
+  first = [...first, ...compare(near, runs, seed + 1)].sort((a, b) => b.points - a.points);
+  const finalists = first.slice(0, final).map((b) => b.plan);
   return compare([...finalists, ...also.filter((a) => !finalists.some((b) => same(a, b)))], finalRuns, seed);
 }
 

@@ -126,6 +126,11 @@
      "calibration_error": 0.01263173737453371
     }
    }
+  },
+  "against_pole": {
+   "races": 32,
+   "favourite_won": 10,
+   "pole_won": 12
   }
  },
  "during_race": {

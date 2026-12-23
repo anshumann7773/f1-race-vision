@@ -5,7 +5,7 @@ import { callWords } from "../web/calls.js";
 import { rank, standsOut } from "../web/circuits.js";
 import { driverOf, keep, raceOf, seedOf, today } from "../web/day.js";
 import { oneStop, smooth, twoStopOrders, twoStops, window } from "../web/map.js";
-import { continueFrom } from "../web/sim.js";
+import { bestPlans, continueFrom, drive, random } from "../web/sim.js";
 import { rivalOf } from "../web/why.js";
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../web/data/${name}.json`, import.meta.url)));
@@ -14,7 +14,12 @@ const kinds = (c) => new Set([c.plan.start, ...c.plan.stops.map((s) => s.tyre)])
 const one = oneStop(race, me), two = twoStops(race, me, [1, 2, 1]), rest = oneStop(late, me);
 const days = Array.from({ length: 400 }, (_, k) => today(new Date(Date.UTC(2026, 11, 23 + k))));
 const picked = days.map((d) => raceOf(d, races)), drivers = days.map((d) => race.drivers[driverOf(d, race.drivers)].grid);
+// Behind a safety car on lap 19: how far back the last car is, and where the search wants to stop.
+const behind = { ...race, events: [{ lap: 19, kind: "SC", laps: 5 }], neutral: { sc: { ...race.neutral.sc, rate: 0 }, vsc: { ...race.neutral.vsc, rate: 0 } } }, record = [];
+drive(behind, random(4), Object.fromEntries(race.drivers.map((_, i) => [i, { start: 1, stops: [{ lap: 35, tyre: 2 }] }])), record);
+const last = (lap) => record[lap - 1].cars.filter((c) => c.gap < race.base).at(-1).gap;
 console.log(JSON.stringify({
+  field: [last(18), last(19), last(21)], stop: bestPlans(behind, me, { runs: 60, keep: 9, final: 2, finalRuns: 400 })[0].plan.stops[0].lap,
   one: one.cells.length === 6 * one.laps.length && one.cells.every((c) => kinds(c) === 2),
   two: two.cells.every((c) => c.plan.stops[0].lap < c.plan.stops[1].lap),
   rest: rest.laps[0] > 25 && rest.cells.every((c) => c.plan.start === late.drivers[me].tyre),

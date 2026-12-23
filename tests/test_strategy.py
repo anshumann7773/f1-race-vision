@@ -137,6 +137,9 @@ def test_map_day_and_reasons():
     assert out["orders"] == 24                                                   # 27 orders of three tyres, less the 3 of one kind
     assert out["smooth"] == [5, 6, None]
     assert out["window"] == [1, 3]
+    before, first, third = out["field"]                                          # the field closes up, but not on the first lap
+    assert first > 0.9 * before and third < 0.5 * before
+    assert out["stop"] in (19, 20)                                               # the cheap laps behind the safety car
     assert out["same"] and out["dry"] and out["variety"] > 35
     assert out["grid"][0] >= 3 and out["grid"][1] <= 14
     assert out["row"] == [[3, 1], [3, 1], [2, 2], [9, 1]]                         # the first try counts, a missed day starts again
@@ -146,6 +149,16 @@ def test_map_day_and_reasons():
         strength = [sum(p) for p in race["parts"]]
         chance = [math.exp(s) for s in strength]
         assert all(abs(c / sum(chance) - w) < 0.02 for c, w in zip(chance, race["win"])), race_id
+
+
+def test_rewriting_the_season():
+    out = json.loads(subprocess.run(["node", ROOT / "tests" / "season.mjs"], capture_output=True, text=True, check=True).stdout)
+    assert out["official"] == [True, True]                                       # our sums are the official points
+    assert [m["in"] for m in out["moved"]] == [[2, 3, 1], [3, 0, 1, 2], [1, 2]]
+    assert out["now"] == [[0, 68], [1, 51], [2, 48]]
+    assert out["old"] == [[0, 28], [2, 20], [1, 18]]                             # no sprints then
+    assert out["off"] == [[1, 51], [0, 43], [2, 30]]
+    assert out["turns"] == [[1, 3, 0, 2]]                                        # second place in the race it did not finish
 
 
 def test_circuits():
@@ -180,7 +193,8 @@ def test_real_strategies():
                             "Nobody did clearly better than the others. Bo’s cost 0.6 places."]
     for race_id, calls in json.loads((data / "calls.json").read_text()).items():
         site = json.loads((data / f"{race_id}.json").read_text())
-        assert abs(sum(gain for _, gain, _ in calls)) < len(calls) / 2           # not everybody can beat the others
+        # Not everybody can beat the others. The sum isn't zero, because cars in front lose more by a bad strategy.
+        assert abs(sum(gain for _, gain, _ in calls)) < 0.75 * len(calls) and min(gain for _, gain, _ in calls) < 0
         for driver, _, best in calls:
             assert not site["race"]["drivers"][driver]["retired"] and site["plans"][driver]["stops"]
             assert len({best["start"], *(s["tyre"] for s in best["stops"])}) > 1    # the rules ask for two kinds

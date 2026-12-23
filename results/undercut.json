@@ -1,0 +1,233 @@
+{
+ "duels": 484,
+ "races": 78,
+ "worked": 0.469,
+ "tested": 334,
+ "tested_races": 58,
+ "model": {
+  "loss": 0.518,
+  "right": 0.754
+ },
+ "gap_only": {
+  "loss": 0.592,
+  "right": 0.707,
+  "model_better_by": [
+   0.019,
+   0.127
+  ]
+ },
+ "always": {
+  "loss": 0.696,
+  "right": 0.521,
+  "model_better_by": [
+   0.099,
+   0.25
+  ]
+ },
+ "said_and_happened": [
+  {
+   "said": 0.12,
+   "happened": 0.08,
+   "duels": 75
+  },
+  {
+   "said": 0.28,
+   "happened": 0.29,
+   "duels": 65
+  },
+  {
+   "said": 0.49,
+   "happened": 0.55,
+   "duels": 65
+  },
+  {
+   "said": 0.7,
+   "happened": 0.6,
+   "duels": 42
+  },
+  {
+   "said": 0.89,
+   "happened": 0.85,
+   "duels": 87
+  }
+ ],
+ "weights": [
+  0.6759,
+  -0.8297,
+  1.0955
+ ],
+ "even_chance_from": [
+  {
+   "laps_until_the_answer": 1,
+   "seconds": 0.8,
+   "low": 0.3,
+   "high": 1.2
+  },
+  {
+   "laps_until_the_answer": 2,
+   "seconds": 1.7,
+   "low": 1.3,
+   "high": 2.0
+  },
+  {
+   "laps_until_the_answer": 3,
+   "seconds": 2.3,
+   "low": 1.9,
+   "high": 2.6
+  },
+  {
+   "laps_until_the_answer": 4,
+   "seconds": 2.6,
+   "low": 2.2,
+   "high": 3.1
+  },
+  {
+   "laps_until_the_answer": 5,
+   "seconds": 2.9,
+   "low": 2.4,
+   "high": 3.4
+  }
+ ],
+ "simulator": [
+  {
+   "answer_after": "1",
+   "gap": [
+    0,
+    1
+   ],
+   "real": 0.61,
+   "duels": 23,
+   "simulated": 0.63
+  },
+  {
+   "answer_after": "1",
+   "gap": [
+    1,
+    2
+   ],
+   "real": 0.34,
+   "duels": 50,
+   "simulated": 0.35
+  },
+  {
+   "answer_after": "1",
+   "gap": [
+    2,
+    3.5
+   ],
+   "real": 0.15,
+   "duels": 75,
+   "simulated": 0.19
+  },
+  {
+   "answer_after": "1",
+   "gap": [
+    3.5,
+    5
+   ],
+   "real": 0.05,
+   "duels": 37,
+   "simulated": 0.07
+  },
+  {
+   "answer_after": "2 to 3",
+   "gap": [
+    0,
+    1
+   ],
+   "real": 0.74,
+   "duels": 23,
+   "simulated": 0.72
+  },
+  {
+   "answer_after": "2 to 3",
+   "gap": [
+    1,
+    2
+   ],
+   "real": 0.68,
+   "duels": 28,
+   "simulated": 0.49
+  },
+  {
+   "answer_after": "2 to 3",
+   "gap": [
+    2,
+    3.5
+   ],
+   "real": 0.29,
+   "duels": 31,
+   "simulated": 0.32
+  },
+  {
+   "answer_after": "2 to 3",
+   "gap": [
+    3.5,
+    5
+   ],
+   "real": 0.1,
+   "duels": 21,
+   "simulated": 0.18
+  },
+  {
+   "answer_after": "4 to 10",
+   "gap": [
+    0,
+    1
+   ],
+   "real": 0.87,
+   "duels": 63,
+   "simulated": 0.76
+  },
+  {
+   "answer_after": "4 to 10",
+   "gap": [
+    1,
+    2
+   ],
+   "real": 0.79,
+   "duels": 52,
+   "simulated": 0.62
+  },
+  {
+   "answer_after": "4 to 10",
+   "gap": [
+    2,
+    3.5
+   ],
+   "real": 0.62,
+   "duels": 40,
+   "simulated": 0.46
+  },
+  {
+   "answer_after": "4 to 10",
+   "gap": [
+    3.5,
+    5
+   ],
+   "real": 0.37,
+   "duels": 41,
+   "simulated": 0.32
+  }
+ ],
+ "simulator_by_answer": [
+  {
+   "answer_after": "1",
+   "duels": 185,
+   "real": 0.24,
+   "simulated": 0.26
+  },
+  {
+   "answer_after": "2 to 3",
+   "duels": 103,
+   "real": 0.46,
+   "simulated": 0.43
+  },
+  {
+   "answer_after": "4 to 10",
+   "duels": 196,
+   "real": 0.69,
+   "simulated": 0.57
+  }
+ ]
+}
