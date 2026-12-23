@@ -160,7 +160,8 @@ def main():
         c = cross_check(x[here], x[here], driver[here], group[here])
         right = np.unique(driver[here])[c.argmax(1)] == driver[here]
         out["drivers"][t] = {"photos": int(here.sum()), "right": float(right.mean()), "most_common": max(Counter(driver[here]).values()) / int(here.sum())}
-        if out["drivers"][t]["right"] > out["drivers"][t]["most_common"] + 0.1:  # otherwise it only guesses
+        # With fewer photos a good result can be luck. Without a layer, the page calls both equally likely.
+        if here.sum() >= 20 and out["drivers"][t]["right"] > out["drivers"][t]["most_common"] + 0.1:
             heads[t] = export(layer(x[here], driver[here]))
     total = sum(d["photos"] for d in out["drivers"].values()) or 1
     out["driver_right"] = sum(d["right"] * d["photos"] for d in out["drivers"].values()) / total

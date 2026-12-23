@@ -112,71 +112,71 @@ function showPhoto(image) {
 
 function startFilm(source) {
   const film = $("film");
-  state.source = source; state.id++; state.busy = false; state.cars = []; state.answers = 0;
-  state.stepping = source === "file";
+  state.source = source; state.id++; state.busy = state.answered = false; state.cars = [];
   film.hidden = $("handles").hidden = $("film-pause").hidden = false;
   $("picture").hidden = true;
   $("passed").hidden = false;
   resetTiming(); showCars();
   note("Starting…");
   film.onloadedmetadata = () => { state.size = [film.videoWidth, film.videoHeight]; draw(); };
-  film.onloadeddata = () => { if (state.stepping) look(0); };
-  film.onseeked = () => { if (state.stepping) look(film.currentTime); };
+  film.onloadeddata = () => { if (source === "file") film.currentTime = 0.001; };       // a still video shows no picture before the first jump
+  film.onseeked = () => { if (source === "file") look(film.currentTime); };
   halt(false);
-  const next = (now, frame) => {
+  if (source === "file") return;
+  const next = (now) => {
     if (state.source !== source) return;
-    if (!state.stepping) look(source === "camera" ? now / 1000 : frame?.mediaTime ?? film.currentTime);
+    look(now / 1000);
     wait();
   };
-  const wait = () => (film.requestVideoFrameCallback ? film.requestVideoFrameCallback(next) : requestAnimationFrame((t) => next(t)));
+  const wait = () => (film.requestVideoFrameCallback ? film.requestVideoFrameCallback(next) : requestAnimationFrame(next));
   wait();
 }
 
 // Sends the picture that the film shows now to the networks, unless they are still busy.
-function look(time) {
+function look(time, tries = 20) {
   const film = $("film");
   if (state.busy || !film.videoWidth) return;
-  state.busy = true;
+  state.busy = true; state.asked = performance.now();
   const id = state.id, scale = Math.min(1, 1280 / film.videoWidth);
-  if (state.stepping) {                       // kept, so that the marks appear on the picture they belong to
+  if (state.source === "file") {                                 // kept, so that the marks appear on the picture they belong to
     state.kept ||= document.createElement("canvas");
     [state.kept.width, state.kept.height] = [film.videoWidth * scale, film.videoHeight * scale];
     state.kept.getContext("2d").drawImage(film, 0, 0, state.kept.width, state.kept.height);
   }
   createImageBitmap(film, { resizeWidth: Math.round(film.videoWidth * scale), resizeHeight: Math.round(film.videoHeight * scale) })
-    .then((image) => worker().postMessage({ kind: "film", id, time, image }, [image]), () => { state.busy = false; });
+    .then((image) => worker().postMessage({ kind: "film", id, time, image }, [image]), () => {
+      if (id !== state.id) return;
+      state.busy = false;
+      if (state.source !== "file") return;                       // a camera sends the next picture by itself
+      if (tries) setTimeout(() => id === state.id && look(time, tries - 1), 100);      // the first one is sometimes not ready
+      else note("The pictures of this video could not be read. Try another file, such as an MP4.");
+    });
 }
 
 function halt(yes) {
-  const film = $("film");
+  const film = $("film"), stepping = state.source === "file";
   state.halted = yes;
+  if (!yes && stepping && film.currentTime && film.currentTime >= film.duration) {       // once more from the start
+    state.worker?.postMessage({ kind: "restart" });
+    resetTiming();
+    film.currentTime = 0.001;
+  } else if (!stepping) {
+    if (yes) film.pause(); else film.play().catch(() => halt(true));
+  } else if (!yes && state.answered) step();
   $("film-pause").textContent = yes ? "Go on" : "Pause";
-  if (yes) film.pause();
-  else if (state.stepping) { if (state.answers) step(); }
-  else film.play().catch(() => halt(true));
 }
 
-// A video file can wait. It moves on only after an answer, so that no car is missed while the
-// networks load or on a slow device. Once they are quick enough, it plays normally.
+// A video file is not played but moved on picture by picture, each time after an answer. Browsers
+// skip parts of a video when its speed changes or the computer is busy, and a car could pass unseen.
+const STEP = 1 / 15;
 function step() {
-  const film = $("film");
-  if (!state.halted && film.currentTime < film.duration) film.currentTime = Math.min(film.duration, film.currentTime + 1 / 12);
-}
-
-function keepPace(took) {
-  const film = $("film");
-  state.answers++;
-  state.stepping = state.answers < 4 || took > 600;           // the first answers are slow everywhere
-  $("picture").hidden = !state.stepping;
-  if (state.stepping) {
-    const canvas = $("picture");
-    [canvas.width, canvas.height] = [state.kept.width, state.kept.height];
-    canvas.getContext("2d").drawImage(state.kept, 0, 0);
-    film.pause(); step();
-    return;
-  }
-  film.playbackRate = Math.min(1, Math.max(0.1, 80 / took));
-  if (film.paused && !state.halted && !film.ended) film.play().catch(() => halt(true));
+  const film = $("film"), id = state.id;
+  if (state.halted || state.busy) return;
+  if (film.currentTime >= film.duration) { state.halted = true; $("film-pause").textContent = "Watch again"; return; }
+  clearTimeout(state.timer);
+  state.timer = setTimeout(() => {                               // never faster than the real speed
+    if (id === state.id && !state.halted) film.currentTime = Math.min(film.duration, film.currentTime + STEP);
+  }, Math.max(0, 1000 * STEP - (performance.now() - state.asked)));
 }
 
 // --- What the networks saw ---
@@ -189,7 +189,14 @@ function seen({ cars, took, engine, size, time }) {
     const live = state.cars.map((c) => ({ ...c, id: c.id, box: c.box }));
     for (const [car, when] of state.timing.update(live, time)) passed(car, when);
   }
-  if (state.source === "file") keepPace(took);
+  if (state.source === "file") {
+    state.answered = true;
+    const canvas = $("picture");
+    [canvas.width, canvas.height] = [state.kept.width, state.kept.height];
+    canvas.getContext("2d").drawImage(state.kept, 0, 0);
+    canvas.hidden = false;
+    step();
+  }
   $("ask").hidden = false;
   $("view-note").title = `${Math.round(took)} ms on the ${engine}`;
   draw();
@@ -272,19 +279,18 @@ const ask = (question) => withModel(async () => {
   reply(whole, true);
 });
 
-// Of the team's two numbers, the one with more of the digits that were read.
+// Only a complete number with two digits counts. When the model can't read anything, it often says
+// "1", which is also Norris's number. On 84 photos this rule named 15 drivers, all of them right.
 export function whoseNumber(read, people) {
   const digits = (read.match(/\d+/) || [""])[0];
-  const fit = (n) => (n === digits ? 3 : [...digits].filter((c, i) => n[i] === c || (n.length !== digits.length && n.includes(c))).length);
-  const scores = people.map((d) => fit(String(d.number)));
-  const best = Math.max(...scores);
-  return best > 0 && scores.filter((s) => s === best).length === 1 ? people[scores.indexOf(best)] : null;
+  return digits.length < 2 ? null : people.find((d) => String(d.number) === digits) || null;
 }
 
 const readNumbers = () => withModel(async () => {
-  const said = [];
+  const said = [], id = state.id;
   for (const car of state.cars.filter((c) => candidates(c).length > 1).slice(0, 5)) {
     const read = await askModel("number", await cut(car.box), "What number is on the car? Give only the number.");
+    if (id !== state.id) return reply("");                        // another picture was opened meanwhile
     const people = candidates(car), d = whoseNumber(read, people);
     if (!d) { said.push(`${people[0].teamName}: no clear number`); continue; }
     car.drivers = Object.fromEntries(people.map((p) => [p.name, p.name === d.name ? 0.95 : 0.05]));
@@ -309,10 +315,11 @@ function resetTiming() {
 function passed(car, when) {
   const name = state.standings.add(car.team, when, car.drivers), d = drivers().find((x) => x.name === name);
   if (!d) return;
+  const sure = (car.drivers[name] ?? 0.5) > 0.65 || candidates(car).length < 2;
   const last = state.passings.at(-1);
   state.passings.push({ d, when });
   if (state.passings.length === 1) $("passings").replaceChildren();
-  $("passings").insertAdjacentHTML("beforeend", `<li style="--c:${d.colour}"><b>${d.code}</b><span>${last ? `+${(when - last.when).toFixed(2)} s` : "first"}</span></li>`);
+  $("passings").insertAdjacentHTML("beforeend", `<li style="--c:${d.colour}"><b${sure ? "" : ` title="Or the team-mate. Reading the car numbers decides"`}>${d.code}${sure ? "" : "?"}</b><span>${last ? `+${(when - last.when).toFixed(2)} s` : "first"}</span></li>`);
   $("passings").scrollTop = 1e6;
   showChances();
 }

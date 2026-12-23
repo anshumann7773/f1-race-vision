@@ -1,63 +1,63 @@
 {
- "photos": 83,
- "car_found": 79,
- "photographers": 13,
- "team_right": 0.8607594936708861,
+ "photos": 108,
+ "car_found": 103,
+ "photographers": 16,
+ "team_right": 0.8640776699029126,
  "street_called_racing": 0.0,
  "per_team": {
   "alpine": {
-   "photos": 11,
+   "photos": 12,
    "right": 1.0
   },
   "aston_martin": {
-   "photos": 5,
-   "right": 0.6
-  },
-  "audi": {
-   "photos": 5,
-   "right": 1.0
-  },
-  "cadillac": {
-   "photos": 6,
-   "right": 0.3333333333333333
-  },
-  "ferrari": {
    "photos": 8,
    "right": 0.875
   },
+  "audi": {
+   "photos": 7,
+   "right": 1.0
+  },
+  "cadillac": {
+   "photos": 8,
+   "right": 0.375
+  },
+  "ferrari": {
+   "photos": 10,
+   "right": 0.9
+  },
   "haas": {
-   "photos": 9,
+   "photos": 12,
    "right": 1.0
   },
   "mclaren": {
-   "photos": 6,
-   "right": 0.8333333333333334
+   "photos": 8,
+   "right": 0.875
   },
   "mercedes": {
-   "photos": 8,
-   "right": 1.0
+   "photos": 10,
+   "right": 0.9
   },
   "other": {
    "photos": 167,
    "right": 1.0
   },
   "rb": {
-   "photos": 9,
-   "right": 0.8888888888888888
+   "photos": 10,
+   "right": 0.9
   },
   "red_bull": {
-   "photos": 5,
-   "right": 0.8
+   "photos": 8,
+   "right": 0.75
   },
   "williams": {
-   "photos": 7,
-   "right": 0.8571428571428571
+   "photos": 10,
+   "right": 0.8
   }
  },
  "mix_ups": [
   [
-   "aston_martin",
-   "mercedes",
+   "cadillac",
+   "audi",
    2
   ],
   [
@@ -66,9 +66,19 @@
    2
   ],
   [
-   "cadillac",
-   "audi",
+   "red_bull",
+   "rb",
    2
+  ],
+  [
+   "aston_martin",
+   "mercedes",
+   1
+  ],
+  [
+   "cadillac",
+   "mercedes",
+   1
   ],
   [
    "ferrari",
@@ -81,37 +91,67 @@
    1
   ],
   [
-   "rb",
-   "red_bull",
+   "mercedes",
+   "williams",
    1
   ],
   [
-   "red_bull",
    "rb",
+   "red_bull",
    1
   ],
   [
    "williams",
-   "audi",
+   "other",
+   1
+  ],
+  [
+   "williams",
+   "mercedes",
    1
   ]
  ],
  "drivers": {
   "alpine": {
-   "photos": 11,
-   "right": 0.8181818181818182,
-   "most_common": 0.7272727272727273
+   "photos": 12,
+   "right": 0.5,
+   "most_common": 0.6666666666666666
   },
-  "cadillac": {
+  "aston_martin": {
    "photos": 6,
-   "right": 0.3333333333333333,
+   "right": 0.6666666666666666,
    "most_common": 0.5
   },
+  "cadillac": {
+   "photos": 8,
+   "right": 0.875,
+   "most_common": 0.5
+  },
+  "ferrari": {
+   "photos": 6,
+   "right": 0.16666666666666666,
+   "most_common": 0.5
+  },
+  "haas": {
+   "photos": 9,
+   "right": 0.0,
+   "most_common": 0.5555555555555556
+  },
+  "mclaren": {
+   "photos": 8,
+   "right": 0.625,
+   "most_common": 0.625
+  },
   "mercedes": {
+   "photos": 9,
+   "right": 0.1111111111111111,
+   "most_common": 0.5555555555555556
+  },
+  "williams": {
    "photos": 7,
-   "right": 0.42857142857142855,
+   "right": 0.5714285714285714,
    "most_common": 0.5714285714285714
   }
  },
- "driver_right": 0.5833333333333334
+ "driver_right": 0.4307692307692308
 }

@@ -40,12 +40,13 @@ The model does not pick more winners than "pole position wins". It knows better 
 | Number of pit stops right | 49% | 40% (always the usual number) |
 | Lap time on worn tyres wrong by | 0.88% | 0.92% (no wear) |
 
-| Camera, 79 photos of 2026 cars | Result |
+| Camera, 101 photos of 2026 cars | Result |
 |---|---:|
 | Right team, by a photographer it never saw | 86% |
 | Everyday pictures of cars taken for a racing car | 0% of 167 |
+| Driver named by the car number, 84 photos | 15 right, 0 wrong, 69 not readable |
 
-There are only five to eleven photos per team, so take the 86% as a first estimate. The white Cadillac is the hardest: only 2 of its 6 photos were right. It does not recognise drivers by their looks: with so few photos it only guessed. That is what reading the car number is for.
+There are only seven to twelve photos per team, so take the 86% as a first estimate. The white Cadillac is the hardest: only 3 of its 8 photos were right. It does not recognise drivers by their looks: with so few photos it only guessed. The car number helps when it is large enough to read. Otherwise the page shows both drivers of the team.
 
 For the winner alone, the simulator before the start is about as good as chances by starting place (1.32 against 1.34, a difference that could be luck). Nobody can test what would have happened with another strategy, so read those results as the model's opinion.
 
@@ -58,7 +59,7 @@ For the winner alone, the simulator before the start is about as good as chances
 5. **Camera** ([vision/](vision), [web/vision.js](web/vision.js)): one network finds the cars (D-FINE), a second one describes each car (SigLIP 2), and a small layer trained on free photos turns the description into a team. A tracker follows each car and takes its time at a line. The two cars of a team look almost the same, so it keeps several possible stories and lets later laps decide. Replaying 68 real races, 88% of the passings get the right driver even if the picture alone is right only 60% of the time.
 6. **Language model** ([web/ask.js](web/ask.js)): Qwen3.5 with 0.8 billion parameters. It does not know the cars of 2026, so the teams found by the camera are written into the question.
 
-Two lessons from building the camera. Describing the cars with a network trained on captions (SigLIP 2) instead of pictures alone (DINOv2) lifted the right teams from 50% to about 80% with the same photos. And the smaller 16-bit versions of both networks gave wrong numbers on Apple's graphics chips, without any error, so the page uses versions that were checked against the processor.
+Three lessons from building the camera. Describing the cars with a network trained on captions (SigLIP 2) instead of pictures alone (DINOv2) lifted the right teams from 50% to about 80% with the same photos. And the smaller 16-bit versions of both networks gave wrong numbers on Apple's graphics chips, without any error, so the page uses versions that were checked against the processor. A third one: browsers skip parts of a video when its speed changes, so the page moves through a video picture by picture.
 
 ## Try it
 
