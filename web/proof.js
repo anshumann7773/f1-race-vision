@@ -61,10 +61,10 @@ const claim = (title, text, small) => {
 
 export async function showProof(tip) {
   const p = await (await fetch("data/proof.json")).json();
-  const { model, grid } = p.before;
+  const { model, grid, against_pole: apart } = p.before;
   const honest = claim("When it says 40%, it means 40%",
     `A forecast is honest if drivers with a 40% chance win about four times in ten. These are ${p.before.races} races since 2023. The pale bars show how far a dot may lie off by luck, and all but one stay inside.`,
-    `Picking only the favourite is no better than picking pole position: the favourite won ${pc(model.favourite_won)} of the races, pole ${pc(grid.favourite_won)}. The gain is in knowing how sure to be. The error is ${model.log_loss.toFixed(2)}, against ${grid.log_loss.toFixed(2)} for chances by starting place (log loss, lower is better). Most of that gain comes from the seasons 2023 and 2024.`);
+    `Picking only the favourite is no better than picking pole position: the favourite won ${pc(model.favourite_won)} of the races, pole ${pc(grid.favourite_won)}. In ${p.before.races - apart.races} of the ${p.before.races} races they were the same driver. In the other ${apart.races}, the favourite won ${apart.favourite_won} and pole won ${apart.pole_won}. The gain is in knowing how sure to be. The error is ${model.log_loss.toFixed(2)}, against ${grid.log_loss.toFixed(2)} for chances by starting place (log loss, lower is better). Most of that gain comes from the seasons 2023 and 2024.`);
   honest.classList.add("square");
   drawCalibration(honest, p.before.calibration, tip);
 
@@ -86,6 +86,14 @@ export async function showProof(tip) {
       `After every race of ${t.seasons.length} seasons, its favourite for the title was the later champion in ${pc(t.model.favourite_right)} of ${t.moments} cases. The leader on points was it in ${pc(t.points_rule.favourite_right)}.`,
       `Four seasons are few, and they differ: in 2025 it saw the champion coming long before the points did, in 2026 it trusted the new champion later than the points did.`),
       years.flatMap(([y, s]) => [{ name: `${y}, model`, value: s.model.favourite_right }, { name: "Points", value: s.points_rule.favourite_right, quiet: true }]));
+  }
+
+  if (p.undercut) {
+    const u = p.undercut, when = { "1": "On the next lap", "2 to 3": "After 2 or 3 laps", "4 to 10": "After 4 to 10 laps" };
+    drawBars(claim("Its undercuts work almost as often as real ones",
+      `An undercut is a stop before the car ahead, to get past it on new tyres. How often that works depends on how soon the car ahead answers. The simulator was never shown the ${u.duels} real cases.`,
+      "Share of undercuts that worked, for the same gaps between the cars. After a long wait, the simulated ones still work too rarely."),
+      u.simulator_by_answer.flatMap((r) => [{ name: when[r.answer_after], value: r.simulated }, { name: "In real races", value: r.real, quiet: true }]));
   }
 
   if (p.camera) {

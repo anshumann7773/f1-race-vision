@@ -8,7 +8,7 @@ export const SPEEDS = { "1": 3, "2": 1.5, "4": 0.75 };                   // seco
 
 export class Game {
   constructor(race, driver, start, seed) {
-    Object.assign(this, { race, driver, seed, plan: { start, stops: [] }, lap: 0, news: [], told: new Set() });
+    Object.assign(this, { race, driver, seed, undercut: null, plan: { start, stops: [] }, lap: 0, news: [], told: new Set() });
     this.compute();
   }
 
@@ -59,9 +59,28 @@ export class Game {
     return front >= back ? `You are catching ${f.front.d.last}: ${front.toFixed(1)} seconds a lap.` : `${f.back.d.last} is catching you: ${back.toFixed(1)} seconds a lap.`;
   }
 
+  // The duel with a neighbour, by the model learned from the real ones (web/undercut.js). It may
+  // arrive later than the race or not at all, so nothing here depends on it.
+  attack(f) {
+    const { front } = f;
+    if (!this.undercut || f.state || !front || front.gap > 2.5) return "";
+    return ` Stop now and you get past in ${percent(this.undercut(front.gap, 1))}, if the answer comes a lap later.`;
+  }
+
+  defend(gap, f) {
+    if (!this.undercut || f.state || gap > 5 || f.me.age < 6) return "";
+    return ` Answer on this lap and the chance that they get past is ${percent(this.undercut(gap, 1))}. In three more laps it is ${percent(this.undercut(gap, 4))}.`;
+  }
+
+  // The neighbour of the lap before who has just stopped. The stop itself has already thrown them back.
+  stopped(lap, side) {
+    const then = this.facts(lap - 1)?.[side], now = then && this.record[lap - 1].cars.find((c) => this.race.drivers[c.i] === then.d);
+    return now?.pit ? then : null;
+  }
+
   // What the engineer says after a lap, the most important thing first. At most one message a lap.
   think(lap) {
-    const f = this.facts(lap), before = this.record[lap - 2]?.state || "", { total, pit } = this.race, left = total - lap;
+    const f = this.facts(lap), front = this.stopped(lap, "front"), back = this.stopped(lap, "back"), before = this.record[lap - 2]?.state || "", { total, pit } = this.race, left = total - lap;
     const once = (key, text) => { if (this.told.has(key)) return null; this.told.add(key); return text; };
     if (!f) return null;
     if (f.out) return once("out", "The car has stopped. The race is over for you.");
@@ -72,11 +91,11 @@ export class Game {
     if (!f.state && (before === "SC" || before === "VSC")) return "The track is clear. Racing again.";
     if (this.kinds < 2 && left <= 12) return once(left <= 4 ? "rule2" : "rule", left <= 4 ? "Last chance for the second kind of tyre. Without it you are disqualified!" : "The rules ask for two kinds of tyre. You still need to stop.");
     if (left === 5) return "Five laps to go.";
-    if (f.front?.pit) return `${f.front.d.last}, just ahead of you, was in the pits.`;
-    if (f.back?.pit) return `${f.back.d.last}, just behind you, was in the pits.`;
+    if (front) return `${front.d.last}, ${front.gap.toFixed(1)} seconds ahead of you, was in the pits.`;
+    if (back) return `${back.d.last}, ${back.gap.toFixed(1)} seconds behind you, was in the pits.${this.defend(back.gap, f)}`;
     if (f.wear > 1.5) return once(`worn${this.plan.stops.length}`, `These tyres are finished. They cost ${f.wear.toFixed(1)} seconds a lap.`);
     if (f.wear > 0.8) return once(`old${this.plan.stops.length}`, `The tyres are going away. They cost ${f.wear.toFixed(1)} seconds a lap now.`);
-    if (f.front && f.front.gap < 1.2 && f.me.age > 8 && left > 8) return once(`stuck${f.front.d.code}${this.plan.stops.length}`, `You are stuck ${f.front.gap.toFixed(1)} seconds behind ${f.front.d.last}. An early stop could get you past.`);
+    if (f.front && f.front.gap < 1.2 && f.me.age > 8 && left > 8) return once(`stuck${f.front.d.code}${this.plan.stops.length}`, `You are stuck ${f.front.gap.toFixed(1)} seconds behind ${f.front.d.last}.${this.attack(f) || " An early stop could get you past."}`);
     if (lap > 1 && lap - (this.spoke || 0) >= 4 && left > 1) return this.trend(lap, f);
     if (lap === 1) return f.place < this.race.drivers[this.driver].grid ? `Great start! You are ${ordinal(f.place)}.` : `You are ${ordinal(f.place)} after the first lap.`;
     return null;
@@ -100,5 +119,6 @@ export class Game {
   }
 }
 
+const percent = (v) => `${Math.round(100 * v)}%`;
 export const ordinal = (n) => `${n}${[11, 12, 13].includes(n % 100) ? "th" : { 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th"}`;
 export const tyreName = (t) => NAME[t];

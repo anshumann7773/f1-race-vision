@@ -29,11 +29,13 @@
   <nav>
     <a href="#strategy">Strategy</a>
     <a href="#race">Race</a>
+    <a href="#undercut">Undercut</a>
     <a href="#title">Title</a>
     <a href="#camera">Camera</a>
     <a href="#proof">Accuracy</a>
     <a href="https://github.com/anshumann7773/f1-race-vision">Code</a>
   </nav>
+  <button type="button" id="tour" aria-haspopup="dialog">Show me around</button>
 </header>
 
 <main>
@@ -164,6 +166,31 @@
   </div>
 </section>
 
+<section id="undercut" class="night undercut">
+  <div class="band">
+    <div class="heading">
+      <h2>When does an undercut work?</h2>
+      <p class="lead">The car behind stops first. On new tyres it gains time while the car ahead is still out on old ones. Sooner or later that car answers with its own stop, and then one of them is in front.</p>
+    </div>
+    <p id="undercut-text" class="rewrite-text"></p>
+    <div class="duel">
+      <div class="duel-field">
+        <div id="undercut-chart"></div>
+        <p class="legend"><span class="round" style="--k:#dfe3e7">Got past</span><span class="round open">Did not</span><span class="round" id="undercut-key" style="--k:var(--glow)">In this race</span></p>
+      </div>
+      <div class="duel-panel">
+        <p class="duel-says"><strong id="duel-chance" aria-live="polite"></strong> chance to come out ahead</p>
+        <label><span>Gap to the car ahead <b id="duel-gap-says"></b></span><input type="range" id="duel-gap" min="0.1" max="5" step="0.1"></label>
+        <label><span>The car ahead answers <b id="duel-wait-says"></b></span><input type="range" id="duel-wait" min="1" max="10" step="1"></label>
+        <h3>The most similar real duels</h3>
+        <ul id="duel-like"></ul>
+        <p id="undercut-here"></p>
+      </div>
+    </div>
+    <p id="undercut-test" class="undercut-test"></p>
+  </div>
+</section>
+
 <section id="title" class="night title">
   <div class="band">
     <div class="heading">
@@ -171,6 +198,23 @@
       <p class="lead">Each line is a driver’s chance to become champion. After every race, the rest of the season is raced 20,000 times from there. Press a race to open it in the simulator.</p>
     </div>
     <div class="title-panel"><div id="title-chart"></div><div id="title-moment" class="moment" aria-live="off"></div></div>
+  </div>
+</section>
+
+<section id="rewrite" class="night title">
+  <div class="band">
+    <div class="heading">
+      <h2>Rewrite the season</h2>
+      <p class="lead">Press a result to change it: the other cars move up or down. Press a race to leave it out. Or count the points by older rules, which had no sprints.</p>
+    </div>
+    <p id="rewrite-text" class="rewrite-text" aria-live="polite"></p>
+    <div class="rewrite-tools">
+      <div class="switch" role="group" aria-label="Points rules" id="rewrite-rules"></div>
+      <div class="tools"><button type="button" id="rewrite-share">Copy link</button><button type="button" id="rewrite-reset">Back to the real season</button></div>
+    </div>
+    <div id="rewrite-table" class="rewrite-table"></div>
+    <button type="button" id="rewrite-all" class="plain"></button>
+    <div id="rewrite-pick" class="rewrite-pick" role="dialog" aria-label="Choose a place" hidden></div>
   </div>
 </section>
 
@@ -227,7 +271,7 @@
 <section id="parts" class="parts band">
   <div class="heading">
     <h2>How it works</h2>
-    <p class="lead">Seven parts. They were trained beforehand, and the simulator, the camera and the language model run in your browser. There is no server behind this page.</p>
+    <p class="lead">Eight parts. They were trained beforehand, and the simulator, the camera and the language model run in your browser. There is no server behind this page.</p>
   </div>
   <table>
     <thead><tr><th>Part</th><th>What it does</th><th>What it learned from</th></tr></thead>
@@ -236,6 +280,7 @@
       <tr><th scope="row">Tyre model</th><td>Knows how much time each tyre loses with every lap, at each circuit.</td><td>Every racing lap since 2023</td></tr>
       <tr><th scope="row">Pit walls</th><td>A small neural network decides when the other teams stop, so they react to you and to safety cars.</td><td>When real teams stopped</td></tr>
       <tr><th scope="row">Simulator</th><td>Drives lap by lap with traffic, overtaking, safety cars, slow stops and retirements, 2,500 times for each question.</td><td>How often each of these happens in real races</td></tr>
+      <tr><th scope="row">Undercut</th><td>Says how likely an early stop is to get you past the car ahead, also over the radio in the live race.</td><td>All 484 undercuts since 2023</td></tr>
       <tr><th scope="row">Title fight</th><td>Races the rest of a season 20,000 times to see who becomes champion.</td><td>Form of drivers and teams since 2008, without starting grids, because nobody knows those yet</td></tr>
       <tr><th scope="row">Camera</th><td>One network finds the cars, a second describes them, and a layer on top names the team. A tracker times each car.</td><td>Free photos of the 2026 cars from Wikimedia Commons</td></tr>
       <tr><th scope="row">Language model</th><td>Answers questions about the picture and reads car numbers.</td><td>Qwen3.5 with 0.8 billion parameters, used unchanged</td></tr>

@@ -12,7 +12,10 @@ import { raceChanged, setupCamera } from "./camera.js";
 import { orderChances } from "./live.js";
 import { showProof } from "./proof.js";
 import { showSeason } from "./season.js";
+import { showRewrite } from "./rewrite.js";
+import { adviser, showUndercut } from "./undercut.js";
 import { canFilm, film } from "./clip.js";
+import { endTour, startTour } from "./tour.js";
 import { Game, SPEEDS, ordinal, tyreName } from "./game.js";
 
 const $ = (id) => document.getElementById(id);
@@ -50,12 +53,13 @@ function work(slot, message) {
 
 // --- Loading a race ---
 async function loadRace(id, wanted) {
+  endTour();
   if (app.game || app.waiting) leaveGame();
   const answer = await fetch(`data/${id}.json`);
   if (!answer.ok) { $("verdict").textContent = "This race could not be loaded. Reload the page to try again."; return; }
   const code = wanted?.driver || app.site?.race.drivers[app.driver].code;
   const site = await answer.json();
-  app.site = site;
+  app.site = site; app.record = null;                                   // the cars of the last race don't belong to this one
   const { drivers } = site.race;
   const teams = {};
   for (const d of drivers) d.second = (teams[d.team] = (teams[d.team] || 0) + 1) === 2;
@@ -63,8 +67,6 @@ async function loadRace(id, wanted) {
   app.driver = same >= 0 ? same : drivers.findIndex((d) => d.finish === 1);
   $("race-button").innerHTML = `${drawing(site.outline.filter((_, i) => i % 3 === 0), 58, 44)}<span><b>${site.race.name.replace("Grand Prix", "GP")}</b><span>${day(site.date)}</span></span>`;
   $("ticks").innerHTML = Array.from({ length: Math.floor((site.race.total - 3) / 5) }, (_, k) => 5 * (k + 1)).map((lap) => `<span${lap % 10 ? ' class="half"' : ""} style="left:${(100 * lap) / site.race.total}%">${lap}</span>`).join("");
-  $("from").max = site.race.total - 6;
-  $("from").style.width = `calc(${(100 * (site.race.total - 6)) / site.race.total}% + 18px)`;       // so that the handle stands at its lap
   (world || track)?.setOutline(site.outline);
   buildTower();
   drawRiver($("river"), site, { onPick: takeOver, moment: $("moment") });
@@ -73,6 +75,7 @@ async function loadRace(id, wanted) {
   chooseDriver(wanted);
   showSeason(site, openRace).catch(() => { $("title").hidden = true; });
   drawCircuit();
+  drawUndercut();
   raceChanged();
 }
 
@@ -87,11 +90,15 @@ function chooseDriver(wanted) {
   app.glow = paint.glow;
   world?.setDriver(paint.glow);
   $("driver-button").innerHTML = `<strong>${d.number}</strong><span><b><span class="first">${d.first} </span>${d.last}</b><span>${d.teamName}</span></span>`;
-  app.from = Math.min(wanted?.from || 0, app.site.race.total - 6);
+  const { total } = app.site.race, end = app.site.laps.findLastIndex(({ cars }) => cars.some((c) => c[0] === app.driver)) + 1;
+  const latest = Math.min(total - 6, end);                              // a car that has stopped can't be taken over
+  $("from").max = latest; $("from").disabled = !latest;
+  $("from").style.width = `calc(${(100 * latest) / total}% + 18px)`;       // so that the handle stands at its lap
+  app.from = Math.min(wanted?.from || 0, latest);
   app.grid = Math.min(wanted?.grid || 0, app.site.race.drivers.length) || d.grid;
   app.events = (wanted?.events || app.events).filter((e) => e.lap < app.site.race.total - 1);
   $("from").value = app.from;
-  app.plan = copy(app.site.plans[app.driver]) || { start: 1, stops: [{ lap: Math.round(app.site.race.total * 0.42), tyre: 2 }] };
+  app.plan = copy(app.site.plans[app.driver]) || dryPlan();
   if (wanted?.plan) app.plan = wanted.plan;
   drawStrip($("real-strip"), app.site.plans[app.driver] || rainPlan(), false);
   $("copy-real").disabled = !app.site.plans[app.driver];
@@ -104,11 +111,17 @@ const drawWhy = () => {
   const tools = { tip, pick: (i) => { app.driver = i; chooseDriver(); } };
   showWhy(app.site, app.driver, tools).catch(() => { $("why").hidden = true; });
   showCalls(app.site, app.driver, tools).catch(() => { $("calls").hidden = true; });
+  showRewrite(app.site, app.driver).catch(() => { $("rewrite").hidden = true; });
 };
 
 const drawCircuit = () => showCircuit(app.site, { tip, open: openRace }).catch(() => { $("circuit").hidden = true; });
 
+const drawUndercut = () => showUndercut(app.site, { tip, open: openRace, races: new Set(races.map((r) => r.id)) }).catch(() => { $("undercut").hidden = true; });
+
 const copy = (x) => (x ? JSON.parse(JSON.stringify(x)) : null);
+
+// For drivers whose real strategy can't be simulated, because of rain or an early end.
+const dryPlan = () => ({ start: 1, stops: [{ lap: Math.round(app.site.race.total * 0.42), tyre: 2 }] });
 
 function rainPlan() {
   const plan = { start: 3, stops: [] };
@@ -280,15 +293,19 @@ const legal = (plan) => new Set([plan.start, ...plan.stops.map((s) => s.tyre)]).
 
 const pastStops = () => (app.from ? app.plan.stops.filter((s) => s.lap <= app.from) : []);
 
+// A result only counts while the page still shows the race, the driver and the lap it was made for.
+const here = () => [app.site.race.id, app.driver, app.from].join(), fresh = () => app.shown && app.shownFor === here();
+
 async function changed(dragging = false) {
   drawStrip($("strip"), app.plan, true);
   drawEvents(); drawGrid(); showFrom();
   $("add-stop").disabled = app.plan.stops.length >= 4;
-  const race = current(), plans = { [app.driver]: app.plan }, real = app.site.plans[app.driver];
+  const race = current(), plans = { [app.driver]: app.plan }, real = app.site.plans[app.driver], asked = here();
   if (!dragging) { showOnTrack(race, plans); remember(); showPlans(); showMap(race, app.driver, app.plan, pastStops()); }
   for (const runs of dragging ? [FAST_RUNS] : [FAST_RUNS, FULL_RUNS]) {
     const mine = await work("mine", { kind: "simulate", race, options: { runs, plans, seed: app.seed, follow: app.driver } });
     const theirs = real && await work("theirs", { kind: "simulate", race, options: { runs, plans: { [app.driver]: real }, seed: app.seed, follow: app.driver } });
+    if (asked !== here()) return;
     outcome(mine, theirs, runs);
   }
 }
@@ -301,15 +318,17 @@ function showFrom() {
 
 const percent = (x) => (x > 0 && x < 0.01 ? "under 1%" : `${Math.round(x * 100)}%`);
 
-// What is worth hoping for with this car: a win, the podium or points.
+// What is worth hoping for with this car: a win, the podium or points. It stays the same while the
+// strategy or the safety cars change, so that the numbers can be compared.
+const GOAL = { win: "wins", podium: "finishes on the podium", points: "scores points" };
 function aim(all, realAll) {
-  const mine = all[app.driver], real = realAll?.[app.driver];
-  const [goal, words] = mine.win > 0.02 || real?.win > 0.02 ? ["win", "wins"] : mine.podium > 0.03 || real?.podium > 0.03 ? ["podium", "finishes on the podium"] : ["points", "scores points"];
-  return { goal, words };
+  const key = [app.site.race.id, app.driver, app.from, app.grid].join(), best = (part) => Math.max(all[app.driver][part], realAll?.[app.driver][part] || 0);
+  if (app.goal?.key !== key) app.goal = { key, goal: best("win") > 0.02 ? "win" : best("podium") > 0.03 ? "podium" : "points" };
+  return { goal: app.goal.goal, words: GOAL[app.goal.goal] };
 }
 
 function outcome(all, realAll, runs) {
-  app.shown = [all, realAll, runs];
+  app.shown = [all, realAll, runs]; app.shownFor = here();
   const d = app.site.race.drivers[app.driver], mine = all[app.driver], real = realAll?.[app.driver];
   const { goal, words } = aim(all, realAll);
   const same = JSON.stringify(app.plan) === JSON.stringify(app.site.plans[app.driver]), notes = [];
@@ -391,7 +410,7 @@ async function findBest() {
   button.disabled = false; button.textContent = "Find the best";
   if (app.search.found !== found) return;
   app.plan = copy(best[0].plan);
-  changed();
+  return changed();
 }
 
 // --- The address of the page always leads back to what is shown ---
@@ -408,7 +427,7 @@ function remember() {
 function asked() {
   const q = new URLSearchParams(location.search), parts = [...(q.get("plan") || "").matchAll(/(\d*)([SMHR])/g)];
   const plan = parts.length && !parts[0][1] ? { start: LETTERS.indexOf(parts[0][2]), stops: parts.slice(1, 5).map((p) => ({ lap: +p[1], tyre: LETTERS.indexOf(p[2]) })) } : null;
-  const rising = plan?.stops.every((s, i) => s.lap > (plan.stops[i - 1]?.lap || 0));
+  const rising = plan && plan.start < 3 && plan.stops.every((s, i) => s.tyre < 3 && s.lap > (plan.stops[i - 1]?.lap || 0));   // the simulation has no rain tyres
   const seed = parseInt(q.get("live"), 36), beat = parseInt(q.get("beat"));
   return { day: q.has("day"), live: seed >= 0 && seed < 1e9 && beat > 0 && beat < 30 ? { seed, beat } : null, race: q.get("race"), driver: q.get("driver"), from: parseInt(q.get("from")) || 0, plan: rising ? plan : null, grid: Math.max(0, parseInt(q.get("grid")) || 0),
     events: [...(q.get("sc") || "").matchAll(/(\d+)(V?)/g)].slice(0, 4).map((m) => ({ lap: +m[1], kind: m[2] ? "VSC" : "SC" })).filter((e) => e.lap > 1).sort((a, b) => a.lap - b.lap) };
@@ -427,7 +446,8 @@ async function showOnTrack(race, plans) {
     app.record = realRecord(); app.base = 0;
     $("play-note").textContent = "From the official timing.";
   } else {
-    const { record } = await work("show", { kind: "show", race, options: { seed: app.seed * 7919, plans } });
+    const asked = here(), { record } = await work("show", { kind: "show", race, options: { seed: app.seed * 7919, plans } });
+    if (asked !== here() || app.show === "real" || app.game || app.waiting) return;
     app.record = [...realRecord().slice(0, app.from), ...record]; app.base = app.from;
     $("play-note").textContent = "One of many simulated races.";
   }
@@ -442,6 +462,7 @@ function buildTower() {
 
 let before = performance.now(), towerLap = -1;
 function frame(now) {
+  requestAnimationFrame(frame);                                         // first, so that no error can stop the picture for good
   const step = Math.min(0.1, (now - before) / 1000);
   before = now;
   if (app.record?.length) {
@@ -470,7 +491,6 @@ function frame(now) {
     }
     if (lap !== towerLap || app.fresh !== app.record) { towerLap = lap; app.fresh = app.record; updateTower(a, lap); }
   }
-  requestAnimationFrame(frame);
 }
 
 const narrow = matchMedia("(max-width: 1020px)");
@@ -505,6 +525,7 @@ function updateTower(cars, lap) {
 // --- The live race (web/game.js) ---
 const HEADLINE = document.querySelector("h1").innerHTML;
 function goLive(challenge = null) {
+  endTour();
   const d = app.site.race.drivers[app.driver], race = { ...startFrom(app.site.race, app.driver, app.grid), events: [] };
   race.drivers = race.drivers.map((x, i) => (i === app.driver ? { ...x, retire: 0 } : x));       // your own car always holds
   if (world && world.mode !== "circuit") $("view-circuit").click();
@@ -538,6 +559,7 @@ const tyreButtons = (on) => document.querySelectorAll(".box-now button").forEach
 function pressTyre(tyre) {
   if (app.waiting && !app.game) {                                       // lights out
     app.game = new Game(app.waiting.race, app.driver, tyre, app.waiting.challenge?.seed ?? Math.floor(Math.random() * 1e9));
+    { const { game } = app; adviser().then((chance) => { game.undercut = chance; }, () => {}); }
     app.record = app.game.record; app.clock = 0; towerLap = -1; app.gameLap = -1; app.over = false;
     $("box-title").textContent = "Stop for"; $("box-note").textContent = "";
     $("game-play").hidden = $("speeds").hidden = false;
@@ -629,7 +651,7 @@ function question(d) {
 }
 
 function filmIt() {
-  if (app.film || !app.shown) return;
+  if (app.film || !fresh()) return;
   const d = app.site.race.drivers[app.driver], paint = paintOf(d.team, Number(String(app.site.race.id).slice(0, 4))), [all, realAll] = app.shown, button = $("film-it"), { total } = app.site.race;
   const { goal, words } = aim(all, realAll), edges = [0, ...app.plan.stops.map((s) => s.lap), total], colours = ["#e8404a", "#f0c02c", "#e4e7ea", "#2fa866"];
   const real = realAll && JSON.stringify(app.plan) !== JSON.stringify(app.site.plans[app.driver]);
@@ -683,8 +705,8 @@ addEventListener("resize", () => {
   if (innerWidth === width) return;
   width = innerWidth;
   drawRiver($("river"), app.site, { onPick: takeOver, moment: $("moment") });
-  showSeason(app.site, openRace); drawWhy(); drawCircuit();
-  if (app.shown) outcome(...app.shown);
+  showSeason(app.site, openRace); drawWhy(); drawCircuit(); drawUndercut();
+  if (fresh()) outcome(...app.shown);
   showMap(current(), app.driver, app.plan, pastStops());
 });
 
@@ -702,7 +724,57 @@ async function goDay() {
   goLive({ seed: seedOf(date), day: date });
 }
 
+// --- The tour (web/tour.js): it works the same controls as a visitor ---
+const setup = () => copy({ plan: app.plan, grid: app.grid, events: app.events, from: app.from });
+function arrange({ plan, grid, events, from }) {
+  Object.assign(app, copy({ plan, grid, events, from }));
+  $("from").value = from;
+  return changed();
+}
+
+function showAround() {
+  if (app.game || app.waiting) leaveGame();
+  const d = app.site.race.drivers[app.driver], mine = setup(), known = app.site.plans[app.driver], real = known || dryPlan();
+  let last = null;                                                      // how the tour left the controls
+  const doing = (work) => async (still) => { const more = await work(still); if (still()) last = JSON.stringify(setup()); return more; };
+  const result = (compare = true) => {
+    const [all, realAll] = app.shown, { goal } = aim(all, realAll), x = percent(all[app.driver][goal]), y = percent((realAll || all)[app.driver][goal]);
+    const words = { win: "wins", podium: "reaches the podium in", points: "scores points in" }[goal];
+    return `${d.last} ${words} ${x} of the races${compare && realAll ? `, with the real strategy ${y}` : ""}.`;
+  };
+  const steps = [
+    { at: "#verdict", title: "A real race, raced again", text: `${d.first} ${d.last} started ${ordinal(d.grid)} in ${app.site.place}. This is what 2,500 simulated races make of ${known ? "the real strategy" : "a usual strategy. The real one can't be simulated, because of rain or an early end"}.`,
+      go: doing(() => { arrange({ plan: real, grid: d.grid, events: [], from: 0 }); }) },
+    { at: "#strip", clear: "#strip", title: "Move the pit stop", text: "Drag the white handle, and every race is driven again.",
+      go: doing(async (still) => {
+        const stop = app.plan.stops[0];
+        if (!stop) return;
+        const first = stop.lap, by = first > 16 ? -1 : 1, most = Math.min(8, (app.plan.stops[1]?.lap ?? app.site.race.total) - first - 2);
+        for (let k = 1; k <= (by < 0 ? 8 : most) && still(); k++) { app.plan.stops[0].lap = first + by * k; changed(true); await new Promise((done) => setTimeout(done, 110)); }
+        if (!still()) return;
+        await changed();
+        return `With the stop on lap ${app.plan.stops[0].lap} instead of ${first}, ${result()}`;
+      }) },
+    { at: "#events", clear: "#strip", title: "Send out the safety car", text: "Press the lane on any lap. Everybody slows down, so a stop costs less time.",
+      go: doing(async () => {
+        const lap = Math.max(3, (real.stops[0]?.lap ?? 20) - 6);
+        app.plan = copy(real); app.events = fits(lap, "SC") ? [{ lap, kind: "SC" }] : [];
+        await changed();
+        return `The safety car now comes on lap ${lap}, a few laps before the ${known ? "real" : "planned"} stop. Without a change of plan, ${result(false)}`;
+      }) },
+    { at: "#best", title: "Let it search", text: "It races about a dozen strategies against each other. The best few meet in a final.",
+      go: doing(async () => { await findBest(); return `It chose ${describe(app.plan)}. With that, ${result()}`; }) },
+    { at: "#views", title: "Ride along", text: "The circuit has its real hills. Behind the car, you see them the way the driver does.", go: () => $("view-car").click() },
+    { at: "#go-live", title: "Now it is your turn", text: "Race it live puts you on the pit wall. Further down: how the race was won, the title fight and the camera that knows the teams." },
+  ].filter((s) => document.querySelector(s.at).offsetParent);
+  startTour(steps, () => {
+    if (world?.mode === "car") $("view-circuit").click();
+    if (JSON.stringify(setup()) === last) arrange(mine);                 // what the visitor changed meanwhile stays
+  });
+}
+
 // --- Buttons ---
+$("tour").onclick = showAround;
 setupPicker();
 $("race-button").onclick = () => pickRace(races, app.site.race.id, (id) => loadRace(id));
 $("driver-button").onclick = () => pickDriver(app.site.race.drivers, Number(String(app.site.race.id).slice(0, 4)), app.driver, (i) => { app.driver = i; chooseDriver(); });
