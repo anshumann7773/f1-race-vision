@@ -4,9 +4,13 @@
 
 Move a pit stop in a real Formula 1 race and see how the result changes. Behind the page are models trained on past races and a simulator that drives each race thousands of times, right in your browser.
 
-![A strategy for the Hungarian Grand Prix 2025](docs/strategy.jpg)
+![A strategy for the Belgian Grand Prix 2026](docs/strategy.jpg)
 
-- **Strategy:** drag pit stops, change tyres, or let it look for the best strategy. You can also take over a race in the middle, with the real gaps and tyres of that lap.
+The circuits are drawn in 3D with their real hills (2.4 times higher than in reality, so that you can see them). The page takes the colours of the team you choose, and you can ride along behind your driver.
+
+![Behind Oscar Piastri in Monza](docs/behind.jpg)
+
+- **Strategy:** drag pit stops, change tyres, or let it look for the best strategy. A link always leads back to exactly the race you set up. You can also take over a race in the middle, with the real gaps and tyres of that lap.
 - **Race:** how each driver's chance of winning changed, lap by lap, worked out without knowing the end.
 - **Camera:** finds the cars in a photo, a video or your webcam, names the teams and times them at a line. The running order goes into the winning chances.
 - **Questions:** a small vision-language model answers questions about the picture and reads car numbers. It runs on your own device, like everything else here.
@@ -14,6 +18,10 @@ Move a pit stop in a real Formula 1 race and see how the result changes. Behind 
 All races of 2025 and 2026 are included.
 
 ![Chances of winning during the race](docs/race.jpg)
+
+![The camera names two Aston Martins and a Haas](docs/camera.jpg)
+
+Photo: [Steffen Prößdorf](https://commons.wikimedia.org/wiki/File:2026-08-23_Motorsport,_Formel_1,_Gro%C3%9Fer_Preis_der_Niederlande_2026_STP_2912.jpg), CC BY-SA 4.0, with frames and names added.
 
 ## How good is it?
 
@@ -40,13 +48,13 @@ The model does not pick more winners than "pole position wins". It knows better 
 | Number of pit stops right | 49% | 40% (always the usual number) |
 | Lap time on worn tyres wrong by | 0.88% | 0.92% (no wear) |
 
-| Camera, 101 photos of 2026 cars | Result |
+| Camera, 122 photos of 2026 cars | Result |
 |---|---:|
-| Right team, by a photographer it never saw | 86% |
+| Right team, by a photographer it never saw | 93% |
 | Everyday pictures of cars taken for a racing car | 0% of 167 |
 | Driver named by the car number, 84 photos | 15 right, 0 wrong, 69 not readable |
 
-There are only seven to twelve photos per team, so take the 86% as a first estimate. The white Cadillac is the hardest: only 3 of its 8 photos were right. It does not recognise drivers by their looks: with so few photos it only guessed. The car number helps when it is large enough to read. Otherwise the page shows both drivers of the team.
+There are only 8 to 13 photos per team, so take the 93% as a first estimate. Small cars in the background are harder: where the page is less than half sure, it puts a question mark behind the name. It does not recognise drivers by their looks: with so few photos it only guessed. The car number helps when it is large enough to read. Otherwise the page shows both drivers of the team.
 
 For the winner alone, the simulator before the start is about as good as chances by starting place (1.32 against 1.34, a difference that could be luck). Nobody can test what would have happened with another strategy, so read those results as the model's opinion.
 
@@ -90,6 +98,6 @@ python -m vision.watch race.mp4     # the camera without the browser
 - Team orders, damage and penalties are not modelled.
 - The settings of the ranking model were chosen on 2016 to 2022. The simulator was improved while looking at races since 2024, so its numbers are a little too kind.
 
-Data: [OpenF1](https://openf1.org), [Jolpica](https://github.com/jolpica/jolpica-f1) and two copies of its results on Hugging Face. Photos: Wikimedia Commons, [all credits](https://anshumann7773.github.io/f1-race-vision/credits.html). Font: Archivo (Open Font License). Not connected to Formula 1, the FIA or any team.
+Data: [OpenF1](https://openf1.org), [Jolpica](https://github.com/jolpica/jolpica-f1) and two copies of its results on Hugging Face. Photos: Wikimedia Commons, [all credits](https://anshumann7773.github.io/f1-race-vision/credits.html). Font: Mona Sans (Open Font License). 3D drawing: three.js (MIT). Not connected to Formula 1, the FIA or any team.
 
 By Anshuman Chavan, developed with an AI coding assistant.
