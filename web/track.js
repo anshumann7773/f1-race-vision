@@ -14,15 +14,12 @@ export class Track {
     this.resize();
   }
 
-  // The circuit goes into the free space between the text on the left and the order on the right.
+  setFree(free) { this.free = free; this.resize(); }
+
+  // The circuit goes into the space that the page leaves free.
   resize() {
     if (!this.raw) return;
-    const box = this.canvas.getBoundingClientRect(), scale = Math.min(2, devicePixelRatio || 1);
-    const wide = innerWidth > 1020;
-    const stage = this.canvas.parentElement;
-    const free = wide
-      ? { x: box.width * 0.3, y: 96, w: box.width * 0.7 - 300, h: stage.querySelector(".deck").offsetTop - 150 }
-      : { x: 40, y: stage.querySelector(".intro").offsetTop + stage.querySelector(".intro").offsetHeight + 40, w: box.width - 80, h: innerHeight * 0.46 - 60 };
+    const box = this.canvas.getBoundingClientRect(), scale = Math.min(2, devicePixelRatio || 1), free = this.free || { x: 40, y: 90, w: box.width - 80, h: box.height - 130 };
     this.canvas.width = this.ground.width = box.width * scale;
     this.canvas.height = this.ground.height = box.height * scale;
     const turned = this.turn(free.w / Math.max(free.h, 1));
@@ -90,20 +87,8 @@ export class Track {
       else corners.push({ from: i, to: i, side: Math.sign(bend[i]) });
     }
     ctx.lineCap = "butt";
-    // Painted run-off on the outside of the corners, in stripes like at Paul Ricard.
-    for (const c of corners) {
-      const from = (c.from - 2) / n, to = (c.to + 5) / n;
-      for (let ring = 0; ring < 3; ring++) {
-        this.line(ctx, from + ring * 0.002, to + ring * 0.003, -c.side * (road * 0.85 + ring * road * 0.52));
-        ctx.strokeStyle = ["#0b57c4", "#2f6fcb", "#4a78b4"][ring];
-        ctx.globalAlpha = [0.95, 0.6, 0.32][ring];
-        ctx.lineWidth = road * 0.3;
-        ctx.stroke();
-      }
-    }
-    ctx.globalAlpha = 1;
     this.line(ctx); ctx.closePath(); ctx.strokeStyle = "#e9ecee"; ctx.lineWidth = road + 3; ctx.stroke();
-    this.line(ctx); ctx.closePath(); ctx.strokeStyle = "#1d2125"; ctx.lineWidth = road; ctx.stroke();
+    this.line(ctx); ctx.closePath(); ctx.strokeStyle = "#000"; ctx.lineWidth = road; ctx.stroke();
     // Kerbs on the inside and at the exit.
     for (const c of corners) {
       for (const [from, to, side] of [[c.from, c.to + 1, 1], [c.to + 1, c.to + 5, -1]]) {
@@ -115,7 +100,7 @@ export class Track {
     // The start line, chequered.
     const [x, y, a] = this.at(0), q = road / 5;
     ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-    for (let r = 0; r < 5; r++) for (let k = 0; k < 2; k++) { ctx.fillStyle = (r + k) % 2 ? "#1d2125" : "#fff"; ctx.fillRect(k * q - q, r * q - road / 2, q, q); }
+    for (let r = 0; r < 5; r++) for (let k = 0; k < 2; k++) { ctx.fillStyle = (r + k) % 2 ? "#000" : "#fff"; ctx.fillRect(k * q - q, r * q - road / 2, q, q); }
     ctx.restore();
   }
 
@@ -133,21 +118,21 @@ export class Track {
       this.car(ctx, size * (car.me ? 1.65 : 1.25), car.colour, car.me);
       ctx.restore();
     }
-    ctx.font = `700 13px Archivo`; ctx.textBaseline = "middle";
+    ctx.font = `italic 800 13px Mona`; ctx.textBaseline = "middle";
     for (const car of cars) {
       if (!car.label) continue;
       const [x, y, a] = this.at(car.progress);
       const side = Math.cos(a) > 0 ? -1 : 1, lx = x + Math.sin(a) * -side * size * 1.5, ly = y + Math.cos(a) * side * size * 1.5;
       const w = ctx.measureText(car.label).width + 12;
-      ctx.fillStyle = car.me ? "#f2f4f5" : "#1d2125"; ctx.beginPath(); ctx.roundRect(lx - w / 2, ly - 10, w, 20, 3); ctx.fill();
-      ctx.fillStyle = car.me ? "#14191e" : "#f2f4f5"; ctx.textAlign = "center"; ctx.fillText(car.label, lx, ly + 1);
+      ctx.fillStyle = car.me ? "#fff" : "#000"; ctx.beginPath(); ctx.roundRect(lx - w / 2, ly - 10, w, 20, 3); ctx.fill();
+      ctx.fillStyle = car.me ? "#000" : "#fff"; ctx.textAlign = "center"; ctx.fillText(car.label, lx, ly + 1);
     }
   }
 
   // A Formula 1 car from above: wings, four open wheels, a narrow body.
   car(ctx, length, colour, me) {
     const u = length / 10;
-    if (me) { ctx.beginPath(); ctx.arc(0, 0, length * 0.82, 0, TAU); ctx.fillStyle = "rgba(242,244,245,.24)"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#f2f4f5"; ctx.stroke(); }
+    if (me) { ctx.beginPath(); ctx.arc(0, 0, length * 0.82, 0, TAU); ctx.fillStyle = "rgba(242,244,245,.24)"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.stroke(); }
     ctx.fillStyle = "#0b0d0f";
     for (const [wx, wy] of [[-3.9, -2.7], [-3.9, 1.1], [2, -2.6], [2, 1.2]]) ctx.fillRect(wx * u, wy * u, 2.1 * u, 1.5 * u);
     ctx.fillStyle = colour;

@@ -8,15 +8,20 @@ export function overlap(a, b) {
   return (w * h) / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - w * h);
 }
 
+const area = (b) => (b[2] - b[0]) * (b[3] - b[1]);
+
+// How much of the smaller box lies in the other one.
+export function within(a, b) {
+  const o = overlap(a, b);
+  return (o * (area(a) + area(b))) / (1 + o) / Math.min(area(a), area(b));
+}
+
 // Keeps the surest of the boxes on the same car. A box almost completely inside another is a part
 // of that car. cars: [{box, score}], the surest first. Same as separate() in vision/detect.py.
 export function separate(cars, same = 0.6, inside = 0.85) {
-  const keep = [], area = (b) => (b[2] - b[0]) * (b[3] - b[1]);
+  const keep = [];
   for (const car of cars) {
-    if (keep.every(({ box }) => {
-      const o = overlap(box, car.box), shared = (o * (area(box) + area(car.box))) / (1 + o);
-      return o <= same && shared / Math.min(area(box), area(car.box)) <= inside;
-    })) keep.push(car);
+    if (keep.every(({ box }) => overlap(box, car.box) <= same && within(box, car.box) <= inside)) keep.push(car);
   }
   return keep;
 }

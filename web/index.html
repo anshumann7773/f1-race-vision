@@ -4,10 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Undercut: change an F1 strategy and see who wins</title>
-<meta name="description" content="Move a pit stop in a real Formula 1 race and watch thousands of simulated races change.">
-<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="description" content="Move a pit stop in a real Formula 1 race and watch thousands of simulated races change. With a camera that knows the cars.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Undercut: move the pit stop, change the race">
+<meta property="og:description" content="A race simulator for every Formula 1 race of 2025 and 2026, trained on past races. It runs in your browser.">
+<meta property="og:url" content="https://anshumann7773.github.io/f1-race-vision/">
+<meta property="og:image" content="https://anshumann7773.github.io/f1-race-vision/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#14307f">
+<link rel="preload" href="fonts/mona-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/mona.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%2323282d'/><circle cx='16' cy='16' r='11' fill='none' stroke='%23f2c200' stroke-width='3'/><circle cx='16' cy='16' r='5' fill='%23dde2e6'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7'/><path d='M4 21h8l8-10h8' fill='none' stroke='%23fff' stroke-width='4'/><circle cx='16' cy='16' r='4.5' fill='%23ffc800'/></svg>">
 </head>
 <body>
 <header class="top">
@@ -16,79 +26,89 @@
     <a href="#strategy">Strategy</a>
     <a href="#race">Race</a>
     <a href="#camera">Camera</a>
-    <a href="#proof">How good is it?</a>
+    <a href="#proof">Accuracy</a>
     <a href="https://github.com/anshumann7773/f1-race-vision">Code</a>
   </nav>
 </header>
 
 <main>
 <section id="strategy" class="stage" aria-label="Strategy simulator">
-  <canvas id="track" aria-label="The circuit with the cars on it"></canvas>
+  <canvas id="track" aria-label="The circuit with the cars on it. Drag to turn it"></canvas>
+  <div id="labels" class="labels" aria-hidden="true"></div>
   <div class="intro">
-    <h1>Move the pit stop.<br>Change the race.</h1>
-    <div class="pickers">
-      <label>Race<select id="race-select"></select></label>
-      <label>Driver<select id="driver-select"></select></label>
+    <h1><span>Move the pit&nbsp;stop.</span> <span>Change the&nbsp;race.</span></h1>
+    <div class="choices">
+      <button type="button" id="race-button" class="choice" aria-haspopup="dialog"></button>
+      <button type="button" id="driver-button" class="choice" aria-haspopup="dialog"></button>
     </div>
-    <p id="verdict" class="verdict" aria-live="polite"></p>
   </div>
   <aside class="tower" aria-label="Running order">
     <div class="tower-head"><span id="tower-lap">Lap 0</span><span id="tower-state"></span></div>
     <ol id="tower"></ol>
   </aside>
+
   <div class="deck">
-    <div class="play">
-      <button id="play" type="button" aria-label="Pause"></button>
-      <div class="switch" role="group" aria-label="What to show on the track">
-        <button type="button" id="show-real" aria-pressed="false">Real race</button>
-        <button type="button" id="show-plan" aria-pressed="true">Your strategy</button>
-      </div>
-      <span id="play-note" class="note"></span>
-    </div>
-    <div class="strips">
-      <div class="strip-row">
-        <span class="strip-name">Your strategy</span>
-        <div id="strip" class="strip"></div>
-        <div class="strip-tools">
-          <button id="add-stop" type="button">Add a stop</button>
-          <button id="best" type="button" class="strong">Find the best</button>
+    <p id="verdict" class="verdict" aria-live="polite"></p>
+    <div class="desk">
+      <div class="play">
+        <button id="play" type="button" aria-label="Pause"></button>
+        <div class="switch" role="group" aria-label="What to show on the track">
+          <button type="button" id="show-plan" aria-pressed="true">Your race</button>
+          <button type="button" id="show-real" aria-pressed="false">Real race</button>
         </div>
+        <div class="switch" role="group" aria-label="Where to look from" id="views">
+          <button type="button" id="view-circuit" aria-pressed="true">Circuit</button>
+          <button type="button" id="view-car" aria-pressed="false">Behind the car</button>
+        </div>
+        <span id="play-note" class="note"></span>
       </div>
-      <div class="strip-row real">
-        <span class="strip-name" id="real-name">The real one</span>
-        <div id="real-strip" class="strip small"></div>
-        <button id="copy-real" type="button">Start from this</button>
+      <div class="rows">
+        <span class="row-name">Your strategy</span>
+        <div id="strip" class="strip"></div>
+        <span class="row-name" id="real-name">Real strategy</span>
+        <div id="real-strip" class="strip small" title="Click to see that lap"></div>
+        <label class="row-name" for="from">Take over</label>
+        <div class="from"><input id="from" type="range" min="0" value="0" step="1"><output id="from-text" for="from">before the start</output></div>
+        <div class="axis" id="axis" aria-hidden="true"><i id="playhead"></i></div>
       </div>
-      <div class="strip-row takeover">
-        <label class="strip-name" for="from">Take over</label>
-        <input id="from" type="range" min="0" value="0" step="1">
-        <output id="from-text" for="from">before the start</output>
-      </div>
+    </div>
+    <div class="tools">
+      <button id="best" type="button" class="strong">Find the best</button>
+      <button id="add-stop" type="button">Add a stop</button>
+      <button id="copy-real" type="button">Use the real one</button>
+      <button id="share" type="button">Copy link</button>
     </div>
   </div>
 </section>
 
-<section class="outcome">
-  <div class="outcome-chart">
+<section class="outcome band">
+  <div>
     <h2 id="places-title">Where the car finishes</h2>
     <div id="places"></div>
     <p class="legend" id="places-legend"></p>
   </div>
-  <div class="outcome-plans">
-    <h2>Best strategies</h2>
-    <div id="plans"><p class="empty">Press “Find the best” to try about a dozen strategies in thousands of races.</p></div>
+  <div>
+    <h2 id="plans-title">Strategies worth trying</h2>
+    <div id="plans"><p class="empty">Racing about a dozen strategies against each other…</p></div>
   </div>
 </section>
 
-<section id="race" class="lapwise">
-  <h2 id="river-title">Who was going to win?</h2>
-  <p class="lead">The chance of winning after every second lap of the real race, worked out without knowing how it ended. Point at the chart to see a moment, or click it to take over there.</p>
-  <div id="river"></div>
+<section id="race" class="night">
+  <div class="band heading">
+    <h2 id="river-title">Who was going to win?</h2>
+    <p class="lead">The height of a colour is that driver’s chance of winning. It is worked out after every second lap, without knowing how the race ended. Click a moment to take over from there.</p>
+  </div>
+  <div class="flow">
+    <div id="river"></div>
+    <div id="moment" class="moment" aria-live="off"></div>
+  </div>
 </section>
 
-<section id="camera" class="camera">
-  <h2>Show it the cars</h2>
-  <p class="lead">Point a camera at a track or a screen, or open a photo or video. The page finds the Formula 1 cars, names their teams and times them at a line. If a car number is large enough, a language model can read it to tell the drivers apart. Your pictures never leave this device.</p>
+<section id="camera" class="camera band">
+  <div class="heading">
+    <h2>It knows a car when it sees one</h2>
+    <p class="lead">Open a photo or video, or point your camera at a track or a screen. The page finds the Formula 1 cars, names their teams and times them at a line. Your pictures never leave this device.</p>
+  </div>
   <div class="viewer">
     <div class="view" id="view">
       <video id="film" playsinline muted hidden></video>
@@ -99,41 +119,75 @@
         <button type="button" class="handle" aria-label="Lower end of the timing line. Arrow keys move it"></button>
       </div>
       <p id="view-note" class="view-note" aria-live="polite" hidden></p>
+      <p id="view-credit" class="view-credit"></p>
     </div>
-    <div class="view-tools">
-      <button type="button" id="use-camera">Use my camera</button>
-      <label class="button">Open a photo or video<input type="file" id="open-file" accept="image/*,video/*"></label>
-      <button type="button" id="film-pause" hidden>Pause</button>
-      <span id="view-credit" class="note"></span>
-    </div>
-    <form id="ask" class="ask" hidden>
-      <label for="question">Ask about this picture</label>
-      <div><input id="question" type="text" autocomplete="off" placeholder="Is the track wet?" maxlength="200"><button type="submit">Ask</button><button type="button" id="read-numbers">Read the car numbers</button></div>
-      <p id="reply" aria-live="polite">A small language model answers on your own device. The first time, it loads 715 MB.</p>
-    </form>
-    <div id="samples" class="samples" aria-label="Sample photos"></div>
-    <p class="note samples-note">The camera has learned from photos like these, so your own pictures are the fairer test.</p>
     <aside class="found" aria-label="What the camera sees">
-      <div id="cars"><p class="empty">Choose a sample photo to begin. The first time, your browser loads the two networks, about 110 MB.</p></div>
+      <div class="view-tools">
+        <button type="button" id="use-camera" class="strong">Use my camera</button>
+        <label class="button">Open a photo or video<input type="file" id="open-file" accept="image/*,video/*"></label>
+        <button type="button" id="film-pause" hidden>Pause</button>
+      </div>
+      <div id="cars"><p class="empty">Choose a photo below. The first time, your browser loads the two networks, about 110 MB.</p></div>
       <div id="passed" hidden>
         <h3>Passed the line</h3>
         <ol id="passings"></ol>
         <label class="at-lap">If this is the order after lap <output id="at-lap-text"></output><input type="range" id="at-lap" min="1"></label>
         <div id="order-chances"></div>
       </div>
+      <form id="ask" class="ask" hidden>
+        <label for="question">Ask about this picture</label>
+        <div><input id="question" type="text" autocomplete="off" placeholder="Is the track wet?" maxlength="200"><button type="submit">Ask</button></div>
+        <button type="button" id="read-numbers">Read the car numbers</button>
+        <p id="reply" aria-live="polite">A small language model answers on your own device. The first time, it loads 715 MB.</p>
+      </form>
     </aside>
+    <div id="samples" class="samples" aria-label="Sample photos"></div>
+    <p class="samples-note">The camera has learned from photos like these, so your own pictures are the fairer test.</p>
   </div>
 </section>
-<section id="proof" class="proof">
-  <h2>How good is it?</h2>
-  <p class="lead">Tested on past races only. For every race, the models had learned from the races before it and from nothing later.</p>
-  <div class="proofs" id="proofs"></div>
+
+<section id="proof" class="proof band">
+  <div class="heading">
+    <h2>How good is it?</h2>
+    <p class="lead">Tested on past races only. For every race, the models had learned from the races before it and from nothing later.</p>
+  </div>
+  <div class="proofs" id="proofs"><div></div><div></div></div>
+</section>
+
+<section id="parts" class="parts band">
+  <div class="heading">
+    <h2>What is under the bodywork</h2>
+    <p class="lead">Six parts. They were trained beforehand, and the simulator, the camera and the language model run in your browser. There is no server behind this page.</p>
+  </div>
+  <table>
+    <thead><tr><th>Part</th><th>What it does</th><th>What it learned from</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Ranking model</th><td>Gives every driver a strength before the start and turns the strengths into chances of winning.</td><td>Grid, qualifying gaps, form, team and reliability in every earlier race</td></tr>
+      <tr><th scope="row">Tyre model</th><td>Knows how much time each tyre loses with every lap, at each circuit.</td><td>Every racing lap since 2023</td></tr>
+      <tr><th scope="row">Pit walls</th><td>A small neural network decides when the other teams stop, so they react to you and to safety cars.</td><td>When real teams stopped</td></tr>
+      <tr><th scope="row">Simulator</th><td>Drives lap by lap with traffic, overtaking, safety cars, slow stops and retirements, 2,500 times for each question.</td><td>How often each of these happens in real races</td></tr>
+      <tr><th scope="row">Camera</th><td>One network finds the cars, a second describes them, and a layer on top names the team. A tracker times each car.</td><td>Free photos of the 2026 cars from Wikimedia Commons</td></tr>
+      <tr><th scope="row">Language model</th><td>Answers questions about the picture and reads car numbers.</td><td>Qwen3.5 with 0.8 billion parameters, used unchanged</td></tr>
+    </tbody>
+  </table>
 </section>
 </main>
 
 <footer>
-  <p>By Anshuman Chavan, developed with an AI coding assistant. Not connected to Formula 1, the FIA or any team. Timing data from <a href="https://openf1.org">OpenF1</a> and <a href="https://github.com/jolpica/jolpica-f1">Jolpica</a>. <a href="credits.html" id="credits">Photo credits</a></p>
+  <div class="band">
+    <p class="big">Undercut</p>
+    <div class="foot">
+      <p>By Anshuman Chavan, developed with an AI coding assistant.</p>
+      <p><a href="https://github.com/anshumann7773/f1-race-vision">Code and method on GitHub</a><br><a href="credits.html" id="credits">Photo credits</a></p>
+      <p>Timing data from <a href="https://openf1.org">OpenF1</a> and <a href="https://github.com/jolpica/jolpica-f1">Jolpica</a>. Not connected to Formula 1, the FIA or any team.</p>
+    </div>
+  </div>
 </footer>
+
+<dialog id="picker" class="picker" aria-labelledby="picker-title">
+  <div class="picker-head"><h2 id="picker-title"></h2><button type="button" id="picker-close">Close</button></div>
+  <div id="picker-body"></div>
+</dialog>
 <div id="tip" class="tip" role="status" hidden></div>
 <script type="module" src="app.js"></script>
 </body>

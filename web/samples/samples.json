@@ -11,7 +11,42 @@
   "alt": "Aston Martin AMR26",
   "author": "Steffen Prößdorf",
   "licence": "CC BY-SA 4.0",
-  "page": "https://commons.wikimedia.org/wiki/File:2026-08-23_Motorsport,_Formel_1,_Gro%C3%9Fer_Preis_der_Niederlande_2026_STP_2912.jpg"
+  "page": "https://commons.wikimedia.org/wiki/File:2026-08-23_Motorsport,_Formel_1,_Gro%C3%9Fer_Preis_der_Niederlande_2026_STP_2912.jpg",
+  "seen": [
+   {
+    "box": [
+     0.517,
+     0.5341,
+     0.8785,
+     0.7822
+    ],
+    "team": "haas",
+    "sure": 0.7405,
+    "drivers": {}
+   },
+   {
+    "box": [
+     0.2557,
+     0.4192,
+     0.4381,
+     0.5781
+    ],
+    "team": "aston_martin",
+    "sure": 0.7103,
+    "drivers": {}
+   },
+   {
+    "box": [
+     0.0891,
+     0.4822,
+     0.2862,
+     0.644
+    ],
+    "team": "aston_martin",
+    "sure": 0.7586,
+    "drivers": {}
+   }
+  ]
  },
  {
   "file": "haas_0182.jpg",

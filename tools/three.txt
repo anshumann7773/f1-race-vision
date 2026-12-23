@@ -1,0 +1,4 @@
+three.js 0.188.0 (MIT licence), only the parts that web/world.js uses, made with
+
+    npm install three@0.188.0 esbuild
+    npx esbuild web/lib/three.src.js --bundle --minify --format=esm --legal-comments=none --outfile=web/lib/three.js

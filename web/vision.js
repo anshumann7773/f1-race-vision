@@ -1,5 +1,5 @@
 // The camera's two networks, run beside the page. The same steps as vision/detect.py.
-import { Tracker, separate, vote } from "./follow.js";
+import { Tracker, separate, vote, within } from "./follow.js";
 
 const ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
 const SIDE = 640, CROP = 256;
@@ -103,7 +103,9 @@ async function photo(image) {
     const seen = await recognise(image, car.box);
     cars.push(named(car, seen.team, seen.drivers));
   }
-  return cars.filter((c) => c.team !== "other");
+  // Half of a car is sometimes found once more. Of two boxes of one team that share most of the smaller, the larger stays.
+  const size = ({ box: [a, b, c, d] }) => (c - a) * (d - b);
+  return cars.filter((c) => c.team !== "other" && !cars.some((o) => o !== c && o.team === c.team && size(o) > size(c) && within(o.box, c.box) > 0.6));
 }
 
 async function film(image) {

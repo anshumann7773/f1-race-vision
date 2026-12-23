@@ -10,7 +10,7 @@ export function drawCalibration(box, rows, tip) {
   svg += `<path d="M${x(0)} ${y(0)}L${x(1)} ${y(1)}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="5 5"/>`;
   rows.forEach((r, i) => {
     const spread = 1.96 * Math.sqrt(Math.max(r.said * (1 - r.said), 1e-4) / r.count);
-    svg += `<path d="M${x(r.said)} ${y(Math.max(0, r.said - spread))}V${y(Math.min(1, r.said + spread))}" stroke="var(--runoff)" stroke-width="11" opacity=".2"/><circle data-i="${i}" cx="${x(r.said)}" cy="${y(r.happened)}" r="6.5" fill="var(--runoff)" stroke="var(--concrete)" stroke-width="2"/>`;
+    svg += `<path d="M${x(r.said)} ${y(Math.max(0, r.said - spread))}V${y(Math.min(1, r.said + spread))}" stroke="var(--mark)" stroke-width="11" opacity=".2"/><circle data-i="${i}" cx="${x(r.said)}" cy="${y(r.happened)}" r="6.5" fill="var(--mark)" stroke="var(--paper)" stroke-width="2"/>`;
   });
   svg += `<text x="${x(0.5)}" y="${s - 6}" text-anchor="middle">Chance that was said</text><text transform="translate(12 ${y(0.5)}) rotate(-90)" text-anchor="middle">How often they won</text>`;
   box.innerHTML = `<svg viewBox="0 0 ${s} ${s}" role="img" aria-label="Said chances against how often it happened">${svg}</svg>`;
@@ -29,7 +29,7 @@ export function drawPhases(box, lines, tip) {
   for (const e of ends) {
     const l = lines[e.i];
     svg += `<path d="M${l.values.map((v, k) => `${f(x(k))} ${f(y(v))}`).join("L")}" fill="none" stroke="${l.colour}" stroke-width="${l.bold ? 4 : 2}" stroke-linejoin="round"/>`;
-    svg += l.values.map((v, k) => `<circle data-i="${e.i * 5 + k}" cx="${f(x(k))}" cy="${f(y(v))}" r="${l.bold ? 5 : 4}" fill="${l.colour}" stroke="var(--concrete)" stroke-width="2"/>`).join("");
+    svg += l.values.map((v, k) => `<circle data-i="${e.i * 5 + k}" cx="${f(x(k))}" cy="${f(y(v))}" r="${l.bold ? 5 : 4}" fill="${l.colour}" stroke="var(--paper)" stroke-width="2"/>`).join("");
     svg += `<text class="${l.bold ? "on" : ""}" x="${w - right + 14}" y="${f(e.y + 4)}">${l.name}</text>`;
   }
   box.innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Error of the winning chances during the race">${svg}</svg>`;
@@ -38,7 +38,8 @@ export function drawPhases(box, lines, tip) {
 
 // rows: [{name, value, note}] with values from 0 to 1.
 export function drawBars(box, rows) {
-  box.innerHTML = rows.map((r) => `<div class="bar-row"><span>${r.name}</span><i style="--w:${100 * r.value}%"${r.quiet ? ' class="quiet"' : ""}></i><b>${pc(r.value)}</b></div>`).join("");
+  box.classList.add("bars");
+  box.innerHTML = rows.map((r) => `<div class="bar-row"><span>${r.name}</span><div><i style="--w:${100 * r.value}%"${r.quiet ? ' class="quiet"' : ""}></i><b>${pc(r.value)}</b></div></div>`).join("");
 }
 
 function hover(box, what, tip, text) {
@@ -53,7 +54,8 @@ const claim = (title, text, small) => {
   row.className = "claim"; chart.className = "chart";
   words.innerHTML = `<h3>${title}</h3><p>${text}</p>${small ? `<p class="small">${small}</p>` : ""}`;
   row.append(words, chart);
-  document.getElementById("proofs").append(row);
+  const columns = document.getElementById("proofs").children;                 // the shorter one takes the next
+  columns[+(columns[1].childElementCount < columns[0].childElementCount)].append(row);
   return chart;
 };
 
@@ -66,7 +68,7 @@ export async function showProof(tip) {
   honest.classList.add("square");
   drawCalibration(honest, p.before.calibration, tip);
 
-  const m = p.during.models, names = [["chances from before the race", "Before the start", "#8c98a3"], ["model, running order only", "Running order", "#c2571a"], ["simulator and model", "Everything", "var(--runoff)", true]];
+  const m = p.during.models, names = [["chances from before the race", "Before the start", "#8d9299"], ["model, running order only", "Running order", "#000000"], ["simulator and model", "Everything", "var(--mark)", true]];
   drawPhases(claim("The running order alone says a lot, and a camera can see it",
     `During ${p.during.races} races, the error of the chances falls lap by lap. Someone who only sees who is in front gets most of the way: the average error falls from ${m["chances from before the race"].log_loss.toFixed(2)} to ${m["model, running order only"].log_loss.toFixed(2)}. Gaps, tyres and the simulator bring it down to ${m["simulator and model"].log_loss.toFixed(2)}.`,
     "Error of the chance given to the later winner (log loss). Zero would be perfect."),

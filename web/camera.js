@@ -35,15 +35,35 @@ function showSamples(samples) {
   $("samples").replaceChildren(...samples.map((s) => {
     const button = document.createElement("button");
     button.type = "button";
-    button.innerHTML = `<img src="samples/${s.file}" alt="${s.alt}" loading="lazy" width="160" height="100">`;
+    button.setAttribute("aria-pressed", "false");
+    button.innerHTML = `<img src="samples/small/${s.file}" alt="${s.alt}" loading="lazy" width="360" height="240">`;
     button.onclick = async () => {
       stopFilm();
+      button.setAttribute("aria-pressed", "true");
       $("view-credit").innerHTML = `Photo: <a href="${s.page}">${s.author}</a>, ${s.licence}`;
       showPhoto(await createImageBitmap(await (await fetch(`samples/${s.file}`)).blob()));
       $("view").scrollIntoView({ block: "nearest" });
     };
     return button;
   }));
+  showSaved(samples.find((s) => s.seen));
+}
+
+// Until a picture is chosen, the page shows a photo with what the networks saw in it earlier.
+async function showSaved(sample) {
+  if (!sample) return;
+  const image = new Image();
+  image.src = `samples/${sample.file}`;
+  await image.decode();
+  if (state.source) return;
+  $("view-credit").innerHTML = `Photo: <a href="${sample.page}">${sample.author}</a>, ${sample.licence}`;
+  const canvas = $("picture");
+  state.size = [canvas.width, canvas.height] = [image.naturalWidth, image.naturalHeight];
+  canvas.getContext("2d").drawImage(image, 0, 0);
+  state.cars = sample.seen; state.source = "saved";
+  $("samples").children[[...$("samples").children].findIndex((b) => b.querySelector("img").src.endsWith(`/${sample.file}`))]?.setAttribute("aria-pressed", "true");
+  document.fonts.load("italic 800 16px Mona").then(draw, draw);
+  showCars();
 }
 
 // --- Where pictures come from ---
@@ -79,6 +99,7 @@ function stopFilm() {
   if (state.url) { URL.revokeObjectURL(state.url); state.url = null; }
   film.hidden = $("handles").hidden = $("film-pause").hidden = true;
   $("passed").hidden = $("ask").hidden = true;
+  for (const b of $("samples").children) b.setAttribute("aria-pressed", "false");
   state.worker?.postMessage({ kind: "restart" });
 }
 
@@ -220,7 +241,7 @@ function showCars() {
     const people = candidates(car), row = document.createElement("div");
     row.className = "car";
     row.style.setProperty("--c", people[0]?.colour || "var(--quiet)");
-    row.innerHTML = `<b>${people[0]?.teamName || state.tools.teamName(car.team)}</b><span>${Math.round(100 * car.sure)}% sure</span>`;
+    row.innerHTML = `<b>${people[0]?.teamName || state.tools.teamName(car.team)}${car.sure < 0.5 ? "?" : ""}</b><span>${Math.round(100 * car.sure)}% sure</span>`;
     const plan = document.createElement("p");
     if (!people.length) plan.textContent = "This team is not in the chosen race.";
     for (const d of people) {
@@ -234,6 +255,7 @@ function showCars() {
     row.append(plan);
     return row;
   }));
+  if (state.source === "saved") box.insertAdjacentHTML("beforeend", `<p class="empty saved">This result is from an earlier run. Choose a photo and your own device does the work. The first time, it loads two networks, about 110 MB.</p>`);
 }
 
 // --- Asking the language model ---
@@ -340,32 +362,34 @@ function frameOf() {                                             // where the pi
 }
 
 function draw() {
+  if (state.source) $("view").style.setProperty("--shape", Math.max(0.8, Math.min(2.2, state.size[0] / state.size[1])));
   const canvas = $("marks"), view = $("view"), f = frameOf(), sharp = devicePixelRatio || 1;
   canvas.width = view.clientWidth * sharp; canvas.height = view.clientHeight * sharp;
   const c = canvas.getContext("2d");
   c.scale(sharp, sharp);
-  if (state.source && state.source !== "photo") {
+  if (state.source === "file" || state.source === "camera") {
     const [a, b] = state.line.map(([x, y]) => [f.x + x * f.w, f.y + y * f.h]);
-    c.strokeStyle = "#f2c200"; c.lineWidth = 3; c.setLineDash([10, 7]);
+    c.strokeStyle = "#ffc800"; c.lineWidth = 3; c.setLineDash([10, 7]);
     c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); c.setLineDash([]);
     [...$("handles").children].forEach((el, i) => { const p = [a, b][i]; el.style.left = `${p[0]}px`; el.style.top = `${p[1]}px`; });
   }
-  c.font = "700 15px Archivo, sans-serif"; c.textBaseline = "middle";
+  const large = f.w < 560 ? 12 : 16, tall = large + 9;
+  c.font = `italic 800 ${large}px Mona, sans-serif`; c.textBaseline = "middle";
   for (const car of state.cars) {
-    const [d] = candidates(car), colour = d?.colour || "#dde2e6";
+    const [d] = candidates(car), colour = d?.colour || "#ffffff";
     const x = f.x + car.box[0] * f.w, y = f.y + car.box[1] * f.h, w = (car.box[2] - car.box[0]) * f.w, h = (car.box[3] - car.box[1]) * f.h;
     corners(c, x, y, w, h, colour);
-    const text = d && d.chance > 0.65 ? d.code : d ? d.teamName : state.tools.teamName(car.team), wide = c.measureText(text).width + 24;
-    const ty = y > 30 ? y - 28 : y + 4;
-    c.fillStyle = "#14191e"; c.fillRect(x, ty, wide, 24);
-    c.fillStyle = colour; c.fillRect(x, ty, 5, 24);
-    c.fillStyle = "#fff"; c.fillText(text, x + 14, ty + 13);
+    const text = d && d.chance > 0.65 ? d.code : (d ? d.teamName : state.tools.teamName(car.team)) + (car.sure < 0.5 ? "?" : ""), wide = c.measureText(text).width + 24;
+    const ty = y > 30 ? y - tall - 4 : y + 4;
+    c.fillStyle = "#000"; c.fillRect(x, ty, wide, tall);
+    c.fillStyle = colour; c.fillRect(x, ty, 5, tall);
+    c.fillStyle = "#fff"; c.fillText(text, x + 14, ty + tall / 2 + 1);
   }
 }
 
 function corners(c, x, y, w, h, colour) {
   const l = Math.min(26, w / 3, h / 3);
-  for (const [style, width] of [["#14191e", 6], [colour, 3]]) {
+  for (const [style, width] of [["#000", 6], [colour, 3]]) {
     c.strokeStyle = style; c.lineWidth = width; c.lineCap = "square"; c.beginPath();
     for (const [px, py, sx, sy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x + w, y + h, -1, -1], [x, y + h, 1, -1]]) {
       c.moveTo(px + sx * l, py); c.lineTo(px, py); c.lineTo(px, py + sy * l);
