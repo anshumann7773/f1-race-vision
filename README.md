@@ -4,23 +4,29 @@
 
 Move a pit stop in a real Formula 1 race and see how the result changes. Behind the page are models trained on past races and a simulator that drives each race thousands of times, right in your browser.
 
-![A strategy for the Belgian Grand Prix 2026](docs/strategy.jpg)
+![A safety car comes out, and the search finds the lap to stop on](docs/demo.gif)
+
+A safety car on lap 14 ruins the real strategy: Hamilton's chance of winning falls from 7% to under 1%. Stopping behind it instead gives 14%.
 
 The circuits are drawn in 3D with their real rises and falls (2.4 times higher than in reality, so that you can see them). The land between is filled in from the heights of the road. You can also ride along behind your driver.
 
 ![Behind Lewis Hamilton in Spa-Francorchamps](docs/behind.jpg)
+
+**Show me around** at the top of the page works the controls for you, in about a minute.
 
 - **Strategy:** drag pit stops, change tyres, or let it look for the best strategy. A link always leads back to exactly the race you set up. You can also take over a race in the middle, with the real gaps and tyres of that lap.
 - **What if:** send out a safety car on any lap or start from another place. A chart shows, lap by lap, where your strategy gains and loses against the real one.
 - **Race it live:** you are the pit wall. The race runs, and you decide when to stop and for which tyres. A link challenges a friend to the same race with the same luck.
 - **Race of the day:** everybody gets the same race, driver and luck until midnight (UTC). The first try counts, and the result can be shared.
 - **When to stop:** a map of one or two stops for every order of tyres and laps all through the race, each raced 240 times. It shows how wide the window for a stop is.
+- **When an undercut works:** all 484 real ones since 2023 in one picture, by the gap and by how soon the car ahead answered, with a chance for any duel you set up. In the live race, the radio uses the same model to say when to attack and when to answer.
 - **Whose strategy worked:** every real strategy of a race, raced again 2,000 times with the safety cars that really came, against the strategies the others used.
 - **What decides at a circuit:** how fast each tyre wears there, what a stop costs, how hard it is to overtake and how often the safety car comes, against the rest of the season.
 - **Save a video:** a square film of your race for posting, made in the browser.
 - **Race:** how each driver's chance of winning changed, lap by lap, worked out without knowing the end.
 - **Reasons:** what spoke for or against a driver before the start. The ranking model adds up its features, so its opinion can be taken apart exactly.
 - **Title fight:** each driver's chance of becoming champion after every race of the season.
+- **Rewrite the season:** all results of a year in one table. Change any of them, leave out a race or count by older points rules, and see who becomes champion. In 2025, one better result in any of 16 races would have made Verstappen champion.
 - **Camera:** finds the cars in a photo, a video or your webcam, names the teams and times them at a line. The running order goes into the winning chances.
 - **Questions:** a small vision-language model answers questions about the picture and reads car numbers. It runs on your own device, like everything else here.
 
@@ -34,9 +40,13 @@ All races of 2025 and 2026 are included.
 
 ![Why the model preferred Antonelli](docs/why.jpg)
 
+![Every undercut since 2023 by gap and answer](docs/undercut.jpg)
+
 ![What every strategy was worth in Spa-Francorchamps](docs/calls.jpg)
 
 ![How the title fight of 2026 went](docs/title.jpg)
+
+![The season of 2025 with one result changed](docs/rewrite.jpg)
 
 ![Chances of winning during the race](docs/race.jpg)
 
@@ -53,7 +63,7 @@ Every race was predicted by models that had learned only from earlier races. The
 | Ranking model | **1.13** | 58% |
 | Chances by starting place | 1.39 | 60% |
 
-The model does not pick more winners than "pole position wins". It knows better how sure to be. Most of the gain comes from 2023 and 2024.
+The model does not pick more winners than "pole position wins". It knows better how sure to be. In 61 of the 93 races its favourite was on pole anyway. In the other 32, the favourite won 10 and pole won 12, which is too close to call. Most of the gain comes from 2023 and 2024. The settings of the model were checked again on 2014 to 2022 with 16 other choices, and none was clearly better.
 
 The long runs from practice and the sprints were tested as an extra hint, corrected for tyre, tyre age and session ([race/practice.py](race/practice.py)). On 81 races the error went from 1.21 to 1.20 and the favourite won 53% instead of 54%. That can be luck (95% range of the gain: -0.02 to 0.03), so practice is not part of the model.
 
@@ -62,16 +72,24 @@ The long runs from practice and the sprints were tested as an extra hint, correc
 | Chances from before the start | 1.24 |
 | Running order only, which a camera can see | 0.78 |
 | Order and gaps | 0.77 |
-| Simulator | 0.80 |
+| Simulator | 0.79 |
 | Simulator and model together | **0.72** |
 
 | Strategy, 70 races since 2024 | Undercut | Simple rule |
 |---|---:|---:|
-| Finishing place wrong by (average) | 2.05 | 2.26 (starting place) |
+| Finishing place wrong by (average) | 2.03 | 2.26 (starting place) |
 | Number of pit stops right | 52% | 43% (always the usual number) |
 | Lap time on worn tyres wrong by | 0.88% | 0.92% (no wear) |
 
-Does the simulator know a good strategy when it sees one? For 709 strategies in 41 dry races, every place it says a strategy was worth came with half a place in the real result (0.51, 95% range 0.26 to 0.76). Part of that may be drivers who had to stop because of damage. Whether some teams choose better than others stays open. In 2025 the teams were no further apart than with shuffled names. In 2026 they were (this happens by luck in 0.8% of the shuffles), with Mercedes in front, but one season out of two is not enough for a ranking.
+Does the simulator know a good strategy when it sees one? For 709 strategies in 41 dry races, every place it says a strategy was worth came with half a place in the real result (0.53, 95% range 0.26 to 0.81). Part of that may be drivers who had to stop because of damage. Whether some teams choose better than others stays open. In 2025 the teams were no further apart than with shuffled names. In 2026 they were (this happens by luck in 0.4% of the shuffles), with Mercedes in front, but one season out of two is not enough for a ranking.
+
+| Undercuts, 334 duels in 58 races it had not seen | Error | Right |
+|---|---:|---:|
+| Gap and laps until the answer | **0.52** | 75% |
+| Gap alone | 0.59 | 71% |
+| Always the usual share | 0.70 | 52% |
+
+The undercut model ([strategy/undercut.py](strategy/undercut.py)) is a logistic regression with three numbers. Tyre age, tyre kind, the circuit and a boosted forest were tried too, and none was clearly better. The laps until the answer are only known afterwards, so the page lets you choose them. The duels also check the simulator, which never learned from them: when the answer came on the next lap, 26% of its undercuts worked and 24% of the real ones. After two or three laps it was 43% against 46%, but after four to ten laps only 57% against 69%. Two possible reasons were tested on real laps and turned out wrong: easier overtaking in the simulator matched the real passes better but not the undercuts, and real teams don't visibly wait for a lap on which they rejoin on a free piece of track.
 
 | Title, after every race of 2023 to 2026 | Undercut | Points only |
 |---|---:|---:|
@@ -100,6 +118,8 @@ For the winner alone, the simulator before the start is about as good as chances
 6. **Camera** ([vision/](vision), [web/vision.js](web/vision.js)): one network finds the cars (D-FINE), a second one describes each car (SigLIP 2), and a small layer trained on free photos turns the description into a team. A tracker follows each car and takes its time at a line. The two cars of a team look almost the same, so it keeps several possible stories and lets later laps decide. Replaying 68 real races, 88% of the passings get the right driver even if the picture alone is right only 60% of the time.
 7. **Language model** ([web/ask.js](web/ask.js)): Qwen3.5 with 0.8 billion parameters. It does not know the cars of 2026, so the teams found by the camera are written into the question.
 
+How safety cars behave was measured on real races, too. On the lap a safety car comes out, the field does not close up yet: on 22 occasions the cars far behind only began to catch up on the next lap, by about a third of a lap each time. A stop then costs 57% of its usual time (62% behind a virtual safety car), so there are two cheap laps to stop on, not one.
+
 Three lessons from building the camera. Describing the cars with a network trained on captions (SigLIP 2) instead of pictures alone (DINOv2) lifted the right teams from 50% to about 80% with the same photos. And the smaller 16-bit versions of both networks gave wrong numbers on Apple's graphics chips, without any error, so the page uses versions that were checked against the processor. A third one: browsers skip parts of a video when its speed changes, so the page moves through a video picture by picture.
 
 ## Try it
@@ -118,11 +138,14 @@ python -m pytest                    # a few seconds
 python evaluate.py                  # the ranking model, under a minute
 python -m race.openf1               # downloads tyres and laps, about 35 minutes
 python evaluate_strategy.py         # the simulator, about 4 minutes
+python evaluate_undercut.py         # the undercut, about 15 seconds
 python evaluate_title.py            # the title fight, about a minute
 python -m race.openf1 practice      # practice laps, only for the next test, more than an hour
 python evaluate_practice.py         # does practice help? under a minute
 python tools/build_site.py 2026     # the data of the website
 python tools/build_why.py           # the reasons behind the chances
+python tools/build_title.py         # the title fight
+python tools/build_season.py        # all results, for rewriting the season
 python tools/build_circuits.py      # what sets the circuits apart
 python tools/build_calls.py         # what every real strategy was worth, about 20 minutes
 python -m vision.photos             # free photos from Wikimedia Commons, slow because downloads are limited
