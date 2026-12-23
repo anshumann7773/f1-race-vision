@@ -265,6 +265,10 @@ footer { background: var(--floor); color: var(--on); padding-block: clamp(40px, 
 /* --- Smaller screens --- */
 @media (max-height: 840px) and (min-width: 1021px) { .intro { padding-top: 72px; } h1 { font-size: clamp(2.9rem, min(5.4vw, 56px), 3.5rem); } .choices { margin-top: 14px; gap: 6px; } .choice { height: 50px; } }
 @media (max-width: 1180px) and (min-width: 1021px) { .note { display: none; } }
+@media (max-width: 1280px) and (min-width: 1021px) {
+  .deck { grid-template-columns: 190px minmax(0, 1fr) 160px; gap: 22px; } .play { gap: 7px; } .switch button { padding-inline: 8px; font-size: .88rem; } .go-live { padding-inline: 12px; } .tools button { padding-inline: 8px; }
+  .game { grid-template-columns: 190px minmax(0, 1fr) 270px; } .wall .play { flex-wrap: wrap; row-gap: 10px; } .facts { order: 1; flex: 1 0 100%; margin: 0; gap: 2px 18px; }
+}
 @media (max-width: 1020px) {
   body { font-size: 16px; }
   .stage { height: auto; grid-template: auto 54svh auto auto / minmax(0, 1fr); }
