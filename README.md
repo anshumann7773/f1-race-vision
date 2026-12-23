@@ -1,0 +1,78 @@
+# Undercut
+
+Move a pit stop in a real Formula 1 race and see how the result changes. Behind the page are models trained on past races and a simulator that drives each race thousands of times, right in your browser.
+
+![A strategy for the Hungarian Grand Prix 2025](docs/strategy.jpg)
+
+- **Strategy:** drag pit stops, change tyres, or let it look for the best strategy. You can also take over a race in the middle, with the real gaps and tyres of that lap.
+- **Race:** how each driver's chance of winning changed, lap by lap, worked out without knowing the end.
+- **Camera (being trained):** finds the cars in a video, names the teams and times them at a line. The running order goes into the winning chances.
+
+All races of 2025 and 2026 are included.
+
+![Chances of winning during the race](docs/race.jpg)
+
+## How good is it?
+
+Every race was predicted by models that had learned only from earlier races. The error is the log loss: 0 is perfect, and being sure of the wrong winner costs the most.
+
+| Before the start, 93 races since 2023 | Error | Favourite won |
+|---|---:|---:|
+| Ranking model | **1.12** | 57% |
+| Chances by starting place | 1.39 | 60% |
+
+The model does not pick more winners than "pole position wins". It knows better how sure to be. Most of the gain comes from 2023 and 2024.
+
+| During the race, 70 races since 2024 | Error |
+|---|---:|
+| Chances from before the start | 1.23 |
+| Running order only, which a camera can see | 0.78 |
+| Order and gaps | 0.77 |
+| Simulator | 0.81 |
+| Simulator and model together | **0.73** |
+
+| Strategy, 70 races since 2024 | Undercut | Simple rule |
+|---|---:|---:|
+| Finishing place wrong by (average) | 1.82 | 1.94 (starting place) |
+| Number of pit stops right | 49% | 40% (always the usual number) |
+| Lap time on worn tyres wrong by | 0.88% | 0.92% (no wear) |
+
+For the winner alone, the simulator before the start is about as good as chances by starting place (1.32 against 1.34, a difference that could be luck). Nobody can test what would have happened with another strategy, so read those results as the model's opinion.
+
+## How it works
+
+1. **Ranking model** ([race/](race)): gives each driver a strength from starting place, qualifying gap, form, team and reliability, and turns the strengths into chances (Plackett-Luce). It is trained again before every race.
+2. **Tyres** ([strategy/tyres.py](strategy/tyres.py)): learns from every lap since 2023 how each tyre wears, in general and at each circuit. A new circuit starts from the general behaviour.
+3. **Pit walls** ([strategy/events.py](strategy/events.py)): a small neural network has learned when real teams stop. The other cars in the simulation follow it, so they react to safety cars and worn tyres.
+4. **Simulator** ([web/sim.js](web/sim.js)): drives lap by lap with overtaking, traffic, safety cars, slow stops and retirements. The same file runs in the browser and in the tests.
+5. **Camera** ([vision/](vision)): follows each car from frame to frame and takes its time at a line. The two cars of a team look almost the same, so it keeps several possible stories and lets later laps decide. Replaying 68 real races, 88% of the passings get the right driver even if the picture alone is right only 60% of the time.
+
+## Try it
+
+The website needs no installation, only a local web server:
+
+```
+python -m http.server --directory web
+```
+
+Then open http://localhost:8000. To repeat the tests (Python 3.11 or newer, and Node 20 or newer):
+
+```
+pip install -r requirements.txt
+python -m pytest                    # a few seconds
+python evaluate.py                  # the ranking model, under a minute
+python -m race.openf1               # downloads tyres and laps, about 35 minutes
+python evaluate_strategy.py         # the simulator, about 4 minutes
+python tools/build_site.py 2026     # the data of the website
+```
+
+## Limits
+
+- The simulated races are always dry.
+- Every new season changes the cars. The model needs a few races to notice.
+- Team orders, damage and penalties are not modelled.
+- The settings of the ranking model were chosen on 2016 to 2022. The simulator was improved while looking at races since 2024, so its numbers are a little too kind.
+
+Data: [OpenF1](https://openf1.org), [Jolpica](https://github.com/jolpica/jolpica-f1) and two copies of its results on Hugging Face. Font: Archivo (Open Font License). Not connected to Formula 1, the FIA or any team.
+
+By Anshuman Chavan, developed with an AI coding assistant.
