@@ -1,0 +1,13 @@
+numpy
+pandas
+pyarrow
+scipy
+torch
+pytest
+
+# only for the camera
+onnxruntime
+pillow
+scikit-learn
+opencv-python-headless
+transformers
