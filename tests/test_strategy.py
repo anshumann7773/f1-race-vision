@@ -107,6 +107,17 @@ class TestSimulator:
         assert all(len({b["plan"]["start"], *[s["tyre"] for s in b["plan"]["stops"]]}) > 1 for b in best)
         assert best == sorted(best, key=lambda b: -b["points"])
 
+    def test_final_of_the_best_plans(self):
+        """The final brings every plan together again, so a plan that is added can't lose by bad luck alone."""
+        own = {"start": 1, "stops": [{"lap": 21, "tyre": 2}]}
+        best = node(f"const r = {json.dumps(self.race())}, also = [{json.dumps(own)}];"
+                    "console.log(JSON.stringify(sim.bestPlans(r, 0, { runs: 20, final: 3, finalRuns: 150, seed: 5, also }).map((b) => ({ ...b, alone:"
+                    " sim.points(sim.simulate(r, { runs: 150, seed: 5, plans: { 0: b.plan } })[0]) }))))")
+        assert len(best) == 4 and own in [b["plan"] for b in best]
+        assert [b["points"] for b in best] == sorted((b["points"] for b in best), reverse=True)
+        assert all(b["points"] == b["alone"] for b in best)                       # the same number the page shows
+
+
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs Node")
 def test_what_if_and_live_race():

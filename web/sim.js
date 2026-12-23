@@ -255,8 +255,10 @@ export function possiblePlans(race, driver, step = 4) {
   return plans;
 }
 
-// First a quick look at every plan by tyre wear alone, then full races for the best ones.
-export function bestPlans(race, driver, { runs = 600, keep = 12, seed = 7 } = {}) {
+// First a quick look at every plan by tyre wear alone, then full races for the best ones. With a
+// final, the best few meet again in many more races, together with the plans in also. Without it, a
+// lucky plan can come out ahead of a better one.
+export function bestPlans(race, driver, { runs = 600, keep = 12, seed = 7, final = 0, finalRuns = 2500, also = [] } = {}) {
   const { total, base, tyres, pit } = race, from = race.from || 0, now = race.drivers[driver];
   const cost = (plan) => {
     let seconds = plan.stops.length * pit.green, tyre = plan.start, age = from ? now.age : 0, k = 0;
@@ -274,10 +276,14 @@ export function bestPlans(race, driver, { runs = 600, keep = 12, seed = 7 } = {}
     if ((seen[kind(p.plan)] = (seen[kind(p.plan)] || 0) + 1) <= 3) chosen.push(p);
     if (chosen.length >= keep) break;
   }
-  return chosen.map(({ plan, cost }) => {
+  const compare = (plans, runs, seed) => plans.map((plan) => {
     const result = simulate(race, { runs, plans: { [driver]: plan }, seed })[driver];
-    return { plan, cost, points: points(result), result };
+    return { plan, points: points(result), result };
   }).sort((a, b) => b.points - a.points);
+  const first = compare(chosen.map((c) => c.plan), runs, final ? seed + 1 : seed);
+  if (!final) return first;
+  const finalists = first.slice(0, final).map((b) => b.plan), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  return compare([...finalists, ...also.filter((a) => !finalists.some((b) => same(a, b)))], finalRuns, seed);
 }
 
 // The race as it stood after a lap that was really driven, ready to be simulated from there on.

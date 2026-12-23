@@ -350,8 +350,10 @@ function inWords(a, b, d) {
 function search() {
   const key = `${app.site.race.id} ${app.driver} ${app.from} ${app.grid} ${JSON.stringify(app.events)}`, driver = app.driver, from = app.from;
   if (app.search?.key === key) return app.search.found;
-  const past = pastStops(), start = app.plan.start;
-  const found = work("best", { kind: "best", race: current(), driver, options: { runs: 700, seed: app.seed } })
+  const past = pastStops(), start = app.plan.start, race = current(), real = app.site.plans[driver];
+  // The real strategy takes part as well. The final uses the same races as the big number, so that the two agree.
+  const also = real ? [{ start: from ? race.drivers[driver].tyre : real.start, stops: real.stops.filter((s) => s.lap > from) }] : [];
+  const found = work("best", { kind: "best", race, driver, options: { runs: 300, seed: app.seed, final: 5, finalRuns: FULL_RUNS, also } })
     .then((best) => best.map((b) => ({ ...b, plan: { start: from ? start : b.plan.start, stops: [...past, ...b.plan.stops] } })));
   app.search = { key, found };
   $("plans").innerHTML = `<p class="empty">Racing about a dozen strategies against each other…</p>`;
@@ -377,7 +379,9 @@ async function showPlans() {
     row.onclick = () => { app.plan = copy(b.plan); changed(); };
     box.append(row);
   }
-  box.insertAdjacentHTML("beforeend", `<p class="plans-note">Average points for the finishing place. Differences below about half a point are chance.</p>`);
+  const real = JSON.stringify(app.site.plans[app.driver]), rank = best.findIndex((b) => JSON.stringify(b.plan) === real);
+  const said = rank < 0 ? "" : rank ? `The real strategy scores ${best[rank].points.toFixed(1)}. ` : "The first one is the real strategy. ";
+  box.insertAdjacentHTML("beforeend", `<p class="plans-note">${said}Average points for the finishing place. Differences below about half a point are chance.</p>`);
 }
 
 async function findBest() {
