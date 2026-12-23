@@ -4,6 +4,7 @@ import pytest
 
 from race.features import NAMES, build
 from race.live import describe, GAPS
+from race.practice import weekend_pace
 from race.ranking import RankingModel, top_chance, win_chance
 from race.score import measure
 
@@ -77,3 +78,16 @@ def test_measure_on_a_case_worked_out_by_hand():
 def test_live_facts_have_one_column_per_fact_and_phase():
     facts = describe(np.array([.5, .1]), np.array([1, 2]), np.array([0, 3.0]), np.array([10, 10]), np.array([50, 50]), GAPS)
     assert facts.shape == (2, 15) and np.isfinite(facts).all()
+
+
+def test_practice_pace_sees_through_tyres():
+    """Car 1 is the fastest, but drives only on the slowest tyre."""
+    rng, rows = np.random.default_rng(1), []
+    for number, slower, tyres in ((1, 0.0, ["HARD"]), (2, 0.4, ["HARD", "SOFT"]), (3, 0.8, ["HARD", "SOFT"]), (4, 1.2, ["SOFT"])):
+        for tyre in tyres:
+            for age in range(30):
+                seconds = 90 * (1 + (slower + 1.5 * (tyre == "HARD") + 0.02 * age + rng.normal(0, 0.1)) / 100)
+                rows.append(dict(number=number, seconds=seconds, tyre=tyre, age=age, stint=1, session="Practice 2"))
+    runs = pd.DataFrame(rows)
+    assert runs[runs.number == 1].seconds.median() > runs[runs.number == 4].seconds.median()
+    assert list(weekend_pace(runs).sort_values().index) == [1, 2, 3, 4]

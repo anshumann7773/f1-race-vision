@@ -1,9 +1,11 @@
 """Downloads tyres, pit stops, laps, flags and weather from OpenF1 (all races since 2023).
 
-    python -m race.openf1        about 30 minutes, because the service allows 30 requests a minute
+    python -m race.openf1            about 30 minutes, because the service allows 30 requests a minute
+    python -m race.openf1 practice   the laps and tyres of every practice and sprint, more than an hour
 """
 import gzip
 import json
+import sys
 import time
 from urllib.error import HTTPError
 from urllib.parse import urlencode
@@ -60,5 +62,19 @@ def download(years=(2023, 2024, 2025, 2026)):
         print(f"{number}/{len(races)} {race['year']} {race['circuit_short_name']}", flush=True)
 
 
+def download_practice(years=(2023, 2024, 2025, 2026)):
+    """Everything on track before the race that can show how fast a car is over many laps."""
+    names = ("Practice 1", "Practice 2", "Practice 3", "Sprint")
+    runs = [s for year in years for s in ask("sessions", year=year)
+            if s["session_name"] in names and not s.get("is_cancelled")]
+    save(FOLDER / "practice.json.gz", runs)
+    for number, run in enumerate(runs, 1):
+        for table in ("laps", "stints"):
+            path = FOLDER / f"{run['session_key']}_{table}.json.gz"
+            if not path.exists():
+                save(path, ask(table, session_key=run["session_key"]))
+        print(f"{number}/{len(runs)} {run['year']} {run['circuit_short_name']} {run['session_name']}", flush=True)
+
+
 if __name__ == "__main__":
-    download()
+    download_practice() if "practice" in sys.argv else download()
