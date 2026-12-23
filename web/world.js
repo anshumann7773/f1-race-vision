@@ -333,6 +333,7 @@ export class World {
   place(spots, mine, follow) {
     const p = new T.Vector3(), wanted = spots.filter((s) => s === mine || (follow ? mine && Math.hypot(s.x - mine.x, s.z - mine.z) < 150 : s.first)).slice(0, 7);
     while (this.labels.children.length < 7) this.labels.append(document.createElement("span"));
+    this.shown = [];                                                  // for the film, which draws them itself
     [...this.labels.children].forEach((el, i) => {
       const s = wanted[i];
       if (!s) { el.hidden = true; return; }
@@ -340,7 +341,9 @@ export class World {
       el.hidden = p.z > 1;
       if (el.textContent !== s.car.label) el.textContent = s.car.label;
       el.className = s === mine ? "me" : "";
-      el.style.transform = `translate(${((p.x + 1) / 2) * this.wide}px, ${((1 - p.y) / 2) * this.tall}px) translate(-50%, -100%)`;
+      const x = ((p.x + 1) / 2) * this.wide, y = ((1 - p.y) / 2) * this.tall;
+      if (!el.hidden) this.shown.push({ text: s.car.label, me: s === mine, x, y });
+      el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
     });
   }
 }

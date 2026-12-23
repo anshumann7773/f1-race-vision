@@ -33,6 +33,45 @@ export function drawPlaces(box, mine, real, tip) {
   box.onpointerleave = () => tip("");
 }
 
+// The average place after every lap, with the middle half of the simulated races around it.
+export function drawTrace(box, { mine, real, from, race, stops, events, tyre }, tip) {
+  const w = Math.max(320, box.clientWidth), small = w < 700, h = small ? 280 : 380, left = small ? 26 : 34, right = small ? 40 : 60, foot = 30, total = race.total;
+  const all = [...mine, ...(real || [])].filter(Boolean);
+  const top = Math.max(1, Math.floor(Math.min(...all.map((p) => p.low + 0.5)) - 0.4)), low = Math.max(top + 4, Math.min(race.drivers.length, Math.ceil(Math.max(...all.map((p) => p.high)) + 0.3)));
+  const x = (lap) => left + (lap / total) * (w - left - right), y = (place) => 12 + ((place - top) / (low - top)) * (h - foot - 24);
+  const known = (t) => t.map((p, lap) => p && { ...p, lap }).filter(Boolean);
+  const path = (list, key, back) => (back ? [...list].reverse() : list).map((p, i) => `${i || back ? "L" : "M"}${f(x(p.lap))} ${f(y(p[key]))}`).join("");
+  let svg = "";
+  const every = low - top > 12 ? 3 : low - top > 7 ? 2 : 1;
+  for (let p = top; p <= low; p += every) svg += `<path d="M${left} ${f(y(p))}H${w - right}" stroke="var(--line)"/><text x="${left - 10}" y="${f(y(p) + 5)}" text-anchor="end">${p}</text>`;
+  for (let lap = 10; lap < total - 2; lap += small ? 20 : 10) svg += `<text x="${f(x(lap))}" y="${h - 4}" text-anchor="middle">${lap}</text>`;
+  svg += `<text x="${left}" y="${h - 4}">Start</text>`;
+  for (const e of events) {
+    const a = x(e.lap - 1), b = x(Math.min(total, e.lap - 1 + e.laps));
+    svg += `<rect x="${f(a)}" y="6" width="${f(b - a)}" height="${h - foot - 6}" fill="#ffc800" opacity=".3"/><text class="on" x="${f((a + b) / 2)}" y="0" text-anchor="middle">${e.kind}</text>`;
+  }
+  const me = known(mine), them = real && known(real);
+  svg += `<path d="${path(me, "low")}${path(me, "high", true)}z" fill="var(--mark)" opacity=".17"/>`;
+  if (from) svg += `<path d="M${f(x(from))} 6V${h - foot}" stroke="var(--ink)" stroke-dasharray="3 5"/>`;
+  if (them) svg += `<path d="${path(them, "mean")}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/>`;
+  svg += `<path d="${path(me, "mean")}" fill="none" stroke="var(--paper)" stroke-width="8" stroke-linejoin="round"/><path d="${path(me, "mean")}" fill="none" stroke="var(--mark)" stroke-width="4.5" stroke-linejoin="round"/>`;
+  for (const s of stops) if (mine[s.lap]) svg += `<circle cx="${f(x(s.lap))}" cy="${f(y(mine[s.lap].mean))}" r="8" fill="${tyre[s.tyre]}" stroke="#000" stroke-width="2.5"/>`;
+  const end = me.at(-1), other = them?.at(-1);
+  let a = y(end.mean), b = other && y(other.mean);
+  if (other && Math.abs(a - b) < 20) { const middle = (a + b) / 2, sign = a <= b ? 1 : -1; a = middle - 10 * sign; b = middle + 10 * sign; }
+  svg += `<text class="on" x="${f(x(end.lap) + 10)}" y="${f(a + 6)}" style="font-size:18px;fill:var(--mark)">${end.mean.toFixed(1)}</text>`;
+  if (other) svg += `<text class="on" x="${f(x(other.lap) + 10)}" y="${f(b + 6)}" style="font-size:18px">${other.mean.toFixed(1)}</text>`;
+  box.innerHTML = `<svg viewBox="0 -14 ${w} ${h + 14}" role="img" aria-label="Average place after every lap. At the end ${end.mean.toFixed(1)}${other ? `, with the real strategy ${other.mean.toFixed(1)}` : ""}.">${svg}<path class="cross" d="M0 6V${h - foot}" stroke="var(--ink)" stroke-width="1.5" visibility="hidden"/></svg>`;
+  const view = box.firstChild, cross = view.querySelector(".cross");
+  view.onpointermove = (e) => {
+    const r = view.getBoundingClientRect(), lap = Math.max(0, Math.min(total, Math.round((((e.clientX - r.left) / r.width) * w - left) / (w - left - right) * total))), p = mine[lap], q = real?.[lap];
+    if (!p) return;
+    cross.setAttribute("transform", `translate(${f(x(lap))})`); cross.setAttribute("visibility", "visible");
+    tip(`${lap ? `After lap ${lap}` : "At the start"}<table><tr><td>Your strategy</td><td>${p.mean.toFixed(1)}</td></tr>${q ? `<tr><td>The real one</td><td>${q.mean.toFixed(1)}</td></tr>` : ""}</table>`, e.clientX, e.clientY);
+  };
+  view.onpointerleave = () => { cross.setAttribute("visibility", "hidden"); tip(""); };
+}
+
 const pen = document.createElement("canvas").getContext("2d");
 function wideness(text, size) {
   pen.font = `italic 850 ${size}px Mona`; pen.fontStretch = "condensed";

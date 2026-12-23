@@ -25,6 +25,7 @@
   <nav>
     <a href="#strategy">Strategy</a>
     <a href="#race">Race</a>
+    <a href="#title">Title</a>
     <a href="#camera">Camera</a>
     <a href="#proof">Accuracy</a>
     <a href="https://github.com/anshumann7773/f1-race-vision">Code</a>
@@ -40,6 +41,8 @@
     <div class="choices">
       <button type="button" id="race-button" class="choice" aria-haspopup="dialog"></button>
       <button type="button" id="driver-button" class="choice" aria-haspopup="dialog"></button>
+      <div class="choice grid" role="group" aria-label="Starting place"><strong id="grid-place"></strong><span><b>Starting place</b><span id="grid-note"></span></span>
+        <button type="button" id="grid-up" aria-label="Start one place further ahead">▲</button><button type="button" id="grid-down" aria-label="Start one place further back">▼</button></div>
     </div>
   </div>
   <aside class="tower" aria-label="Running order">
@@ -60,13 +63,16 @@
           <button type="button" id="view-circuit" aria-pressed="true">Circuit</button>
           <button type="button" id="view-car" aria-pressed="false">Behind the car</button>
         </div>
-        <span id="play-note" class="note"></span>
+        <button type="button" id="go-live" class="go-live">Race it live</button>
+        <span id="play-note" class="note" hidden></span>
       </div>
       <div class="rows">
         <span class="row-name">Your strategy</span>
         <div id="strip" class="strip"></div>
         <span class="row-name" id="real-name">Real strategy</span>
         <div id="real-strip" class="strip small" title="Click to see that lap"></div>
+        <span class="row-name">Safety car</span>
+        <div id="events" class="events"></div>
         <label class="row-name" for="from">Take over</label>
         <div class="from"><input id="from" type="range" min="0" value="0" step="1"><output id="from-text" for="from">before the start</output></div>
         <div class="axis" id="axis" aria-hidden="true"><i id="playhead"></i></div>
@@ -77,7 +83,27 @@
       <button id="add-stop" type="button">Add a stop</button>
       <button id="copy-real" type="button">Use the real one</button>
       <button id="share" type="button">Copy link</button>
+      <button id="film-it" type="button" title="Films ten seconds of what is on the circuit now, as a square video">Save a video</button>
     </div>
+  </div>
+
+  <div id="game" class="deck game" hidden>
+    <p class="verdict" id="game-place" aria-live="polite"></p>
+    <div class="wall">
+      <div class="play">
+        <button id="game-play" type="button" aria-label="Pause"></button>
+        <div class="switch" role="group" aria-label="Speed" id="speeds">
+          <button type="button" data-speed="1" aria-pressed="true">1×</button><button type="button" data-speed="2" aria-pressed="false">2×</button><button type="button" data-speed="4" aria-pressed="false">4×</button>
+        </div>
+        <ul id="game-facts" class="facts"></ul>
+        <button type="button" id="game-leave">Leave</button>
+      </div>
+      <div id="game-strip" class="strip"></div>
+      <p id="radio" class="radio" aria-live="polite"></p>
+    </div>
+    <div class="box-now"><b id="box-title">Start on</b><div>
+      <button type="button" data-tyre="0" style="--t:var(--soft)">Soft</button><button type="button" data-tyre="1" style="--t:var(--medium)">Medium</button><button type="button" data-tyre="2" style="--t:var(--hard)">Hard</button></div>
+      <span id="box-note"></span></div>
   </div>
 </section>
 
@@ -91,6 +117,11 @@
     <h2 id="plans-title">Strategies worth trying</h2>
     <div id="plans"><p class="empty">Racing about a dozen strategies against each other…</p></div>
   </div>
+  <div class="unfold">
+    <div class="heading"><h2>Lap by lap</h2><p class="lead" id="trace-text"></p></div>
+    <div id="trace"></div>
+    <p class="legend" id="trace-legend"></p>
+  </div>
 </section>
 
 <section id="race" class="night">
@@ -101,6 +132,16 @@
   <div class="flow">
     <div id="river"></div>
     <div id="moment" class="moment" aria-live="off"></div>
+  </div>
+</section>
+
+<section id="title" class="title">
+  <div class="band">
+    <div class="heading">
+      <h2 id="title-title">The title fight</h2>
+      <p class="lead">Each line is a driver’s chance to become champion. After every race, the rest of the season is raced 20,000 times from there. Press a race to open it in the simulator.</p>
+    </div>
+    <div class="title-panel"><div id="title-chart"></div><div id="title-moment" class="moment" aria-live="off"></div></div>
   </div>
 </section>
 
@@ -157,7 +198,7 @@
 <section id="parts" class="parts band">
   <div class="heading">
     <h2>What is under the bodywork</h2>
-    <p class="lead">Six parts. They were trained beforehand, and the simulator, the camera and the language model run in your browser. There is no server behind this page.</p>
+    <p class="lead">Seven parts. They were trained beforehand, and the simulator, the camera and the language model run in your browser. There is no server behind this page.</p>
   </div>
   <table>
     <thead><tr><th>Part</th><th>What it does</th><th>What it learned from</th></tr></thead>
@@ -166,6 +207,7 @@
       <tr><th scope="row">Tyre model</th><td>Knows how much time each tyre loses with every lap, at each circuit.</td><td>Every racing lap since 2023</td></tr>
       <tr><th scope="row">Pit walls</th><td>A small neural network decides when the other teams stop, so they react to you and to safety cars.</td><td>When real teams stopped</td></tr>
       <tr><th scope="row">Simulator</th><td>Drives lap by lap with traffic, overtaking, safety cars, slow stops and retirements, 2,500 times for each question.</td><td>How often each of these happens in real races</td></tr>
+      <tr><th scope="row">Title fight</th><td>Races the rest of a season 20,000 times to see who becomes champion.</td><td>Form of drivers and teams since 2008, without starting grids, because nobody knows those yet</td></tr>
       <tr><th scope="row">Camera</th><td>One network finds the cars, a second describes them, and a layer on top names the team. A tracker times each car.</td><td>Free photos of the 2026 cars from Wikimedia Commons</td></tr>
       <tr><th scope="row">Language model</th><td>Answers questions about the picture and reads car numbers.</td><td>Qwen3.5 with 0.8 billion parameters, used unchanged</td></tr>
     </tbody>

@@ -50,8 +50,10 @@ export function tyreLoss(curve, age) {
 }
 
 // Drives one race. plans: {driver index: {start, stops: [{lap, tyre}]}}; everybody else follows the
-// learned behaviour. If record is given, every lap of every car is written into it.
-export function drive(race, rand, plans = {}, record = null) {
+// learned behaviour. If record is given, every lap of every car is written into it. follow counts how
+// often one driver was in which place after each lap: {driver, counts}.
+// race.events are safety cars that come for certain: [{lap, kind: "SC" or "VSC"}].
+export function drive(race, rand, plans = {}, record = null, follow = null) {
   const { total, base, drivers, tyres, pit, passing, neutral, nets } = race;
   const from = race.from || 0, curves = TYRES.map((t) => tyres[t]), wear = curves.map((c) => c[1]);
   const cars = drivers.map((d, i) => {
@@ -73,7 +75,9 @@ export function drive(race, rand, plans = {}, record = null) {
 
   for (let lap = from + 1; lap <= total; lap++) {
     if (stateLeft > 0 && --stateLeft === 0) state = "";
-    if (!state && lap > 1 && lap < total - 1) {
+    const event = race.events?.find((e) => e.lap === lap);
+    if (event) { state = event.kind; stateLeft = Math.max(2, Math.round(neutral[state.toLowerCase()].laps)); }
+    else if (!state && lap > 1 && lap < total - 1) {
       const r = rand();
       if (r < neutral.sc.rate) { state = "SC"; stateLeft = Math.max(2, Math.round(neutral.sc.laps * (0.6 + 0.8 * rand()))); }
       else if (r < neutral.sc.rate + neutral.vsc.rate) { state = "VSC"; stateLeft = Math.max(1, Math.round(neutral.vsc.laps * (0.5 + rand()))); }
@@ -144,7 +148,8 @@ export function drive(race, rand, plans = {}, record = null) {
       if (c.pitted) { c.tyre = c.newTyre; c.used |= 1 << c.tyre; c.age = 0; c.stops++; }
       else c.age += state ? 0.5 : 1;
     }
-    if (record) record.push({ lap, state, cars: order.map((c) => ({ i: c.i, gap: c.time - order[0].time, tyre: c.tyre, age: c.age, pit: c.pitted })) });
+    if (follow) { const k = order.findIndex((c) => c.i === follow.driver); if (k >= 0) follow.counts[lap * drivers.length + k]++; }
+    if (record) record.push({ lap, state, cars: order.map((c) => ({ i: c.i, gap: c.time - order[0].time, tyre: c.tyre, age: c.age, pit: c.pitted, stops: c.stops, used: c.used })) });
   }
   const finish = [...order, ...gone];
   for (const c of cars) if (c.d.out) finish.push(c);
@@ -152,14 +157,16 @@ export function drive(race, rand, plans = {}, record = null) {
 }
 
 // Many races at once. Returns the chances of every driver and the average finishing place.
-export function simulate(race, { runs = 2000, plans = {}, seed = 1 } = {}) {
+// With follow, that driver also gets a trace: the usual place after every lap.
+export function simulate(race, { runs = 2000, plans = {}, seed = 1, follow = -1 } = {}) {
   const n = race.drivers.length;
-  const places = Array.from({ length: n }, () => new Float64Array(n)), stops = Array.from({ length: n }, () => new Float64Array(7)), done = new Float64Array(n);
+  const places = Array.from({ length: n }, () => new Float64Array(n)), stops = Array.from({ length: n }, () => new Float64Array(7)), done = new Float64Array(n), ended = Array.from({ length: n }, () => new Float64Array(n));
+  const watch = follow >= 0 ? { driver: follow, counts: new Uint32Array((race.total + 1) * n) } : null;
   for (let run = 0; run < runs; run++) {
-    const finish = drive(race, random(seed * 100003 + run), plans);
+    const finish = drive(race, random(seed * 100003 + run), plans, null, watch);
     finish.forEach((c, place) => {
       places[c.i][place]++;
-      if (!c.out && !c.d.out) { stops[c.i][Math.min(6, c.stops)]++; done[c.i]++; }
+      if (!c.out && !c.d.out) { stops[c.i][Math.min(6, c.stops)]++; done[c.i]++; ended[c.i][place]++; }
     });
   }
   const upTo = (row, k) => row.slice(0, k).reduce((a, b) => a + b, 0) / runs;
@@ -168,8 +175,33 @@ export function simulate(race, { runs = 2000, plans = {}, seed = 1 } = {}) {
     place: places[i].reduce((sum, count, p) => sum + count * (p + 1), 0) / runs,
     places: Array.from(places[i], (c) => c / runs), stops: done[i] ? stops[i].reduce((sum, count, k) => sum + count * k, 0) / done[i] : 0,
     stopShares: Array.from(stops[i], (c) => c / Math.max(1, done[i])),
-    finished: done[i] / runs,
+    finished: done[i] / runs, ended: Array.from(ended[i], (c) => c / Math.max(1, done[i])), ...(i === follow ? { trace: trace(watch.counts, n) } : {}),
   }));
+}
+
+// From the counted places: the average and the middle half after every lap, among the races in which
+// the car was still running. null where it never was.
+function trace(counts, n) {
+  const out = [];
+  for (let lap = 0; lap * n < counts.length; lap++) {
+    const row = counts.subarray(lap * n, (lap + 1) * n), all = row.reduce((a, b) => a + b, 0);
+    if (!all) { out.push(null); continue; }
+    const share = (part) => {                                      // the place that this part of the races was ahead of
+      let left = part * all;
+      for (let k = 0; k < n; k++) { if (row[k] >= left) return k + 0.5 + left / row[k]; left -= row[k]; }
+      return n;
+    };
+    out.push({ mean: row.reduce((sum, c, k) => sum + c * (k + 1), 0) / all, low: share(0.25), high: share(0.75) });
+  }
+  return out;
+}
+
+// The same race with one driver starting from another place. The cars in between move by one.
+export function startFrom(race, driver, place) {
+  const old = race.drivers[driver].grid;
+  if (!place || place === old) return race;
+  const moved = (d, i) => (i === driver ? place : d.grid > old && d.grid <= place ? d.grid - 1 : d.grid < old && d.grid >= place ? d.grid + 1 : d.grid);
+  return { ...race, drivers: race.drivers.map((d, i) => ({ ...d, grid: moved(d, i) })) };
 }
 
 // Moves the drivers' paces until the simulated races agree with the ranking model, which knows more

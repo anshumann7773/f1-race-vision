@@ -2,7 +2,7 @@
 import { paintOf } from "./teams.js";
 
 const $ = (id) => document.getElementById(id);
-export const day = (date) => new Date(`${date}T12:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+export const day = (date) => new Date(`${date}T12:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 export function drawing(points, wide = 120, high = 84) {
   const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]), w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);

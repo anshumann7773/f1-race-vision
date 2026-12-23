@@ -105,3 +105,15 @@ class TestSimulator:
         assert len(best) >= 8
         assert all(len({b["plan"]["start"], *[s["tyre"] for s in b["plan"]["stops"]]}) > 1 for b in best)
         assert best == sorted(best, key=lambda b: -b["points"])
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node")
+def test_what_if_and_live_race():
+    out = json.loads(subprocess.run(["node", ROOT / "tests" / "game.mjs"], capture_output=True, text=True, check=True).stdout)
+    assert sorted(out["grids"]) == list(range(1, 23)) and out["grids"][4] == 1   # everybody else moves back by one
+    assert out["state"] == "SC"
+    assert out["first"] < out["usual"] < out["last"]
+    assert out["trace"] == 45 and out["bounds"]
+    assert out["lap"] == 18 and out["tyre"] == 2
+    assert out["past"]                                                           # a stop never changes the laps before it
+    assert out["again"] is None                                                  # no second stop straight away

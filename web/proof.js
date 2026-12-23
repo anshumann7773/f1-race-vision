@@ -80,6 +80,14 @@ export async function showProof(tip) {
     `How often the likeliest number of stops was the real one, for ${s.cars} cars that finished. Safety cars and team tactics keep this far from 100%.`),
     [{ name: "Simulated teams", value: s.right_number }, { name: "Always the usual number", value: s.always_the_usual, quiet: true }]);
 
+  if (p.title) {
+    const t = p.title, years = Object.entries(t.by_season);
+    drawBars(claim("It sees champions coming, but not always",
+      `After every race of ${t.seasons.length} seasons, its favourite for the title was the later champion in ${pc(t.model.favourite_right)} of ${t.moments} cases. The leader on points was it in ${pc(t.points_rule.favourite_right)}.`,
+      `Four seasons are few, and they differ: in 2025 it saw the champion coming long before the points did, in 2026 it trusted the new champion later than the points did.`),
+      years.flatMap(([y, s]) => [{ name: `${y}, model`, value: s.model.favourite_right }, { name: "Points", value: s.points_rule.favourite_right, quiet: true }]));
+  }
+
   if (p.camera) {
     const teams = Object.entries(p.camera.per_team).filter(([t]) => t !== "other").sort((a, b) => b[1].right - a[1].right);
     drawBars(claim("It knows the teams from photographers it has never seen",
