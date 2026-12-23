@@ -29,6 +29,11 @@ def fetch(url: str, name: str) -> Path:
     return path
 
 
+def reached_the_flag(status: str) -> bool:
+    """True for cars that were a few laps behind at the end, too: "Lapped", "+1 Lap", "+2 Laps"."""
+    return status in ("Finished", "Lapped") or status.startswith("+")
+
+
 def load_results(first_season: int = 2006) -> pd.DataFrame:
     """One row per driver and race, in the order the races were held."""
     raw = pd.read_csv(fetch(RESULTS, "f1_results.csv"), low_memory=False)
@@ -46,7 +51,7 @@ def load_results(first_season: int = 2006) -> pd.DataFrame:
         "finish": raw.position.astype(int),
         "laps": raw.laps.fillna(0).astype(int),
         "points": raw.points,
-        "retired": ~raw.is_finished.astype(bool),
+        "retired": ~raw.status.map(reached_the_flag),
         "started": raw.status != "Did not start",
     })
     # Grid 0 means a start from the pit lane, behind everyone else.

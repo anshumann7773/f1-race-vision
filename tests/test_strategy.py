@@ -1,4 +1,5 @@
 import json
+import math
 import shutil
 import subprocess
 from pathlib import Path
@@ -117,3 +118,58 @@ def test_what_if_and_live_race():
     assert out["lap"] == 18 and out["tyre"] == 2
     assert out["past"]                                                           # a stop never changes the laps before it
     assert out["again"] is None                                                  # no second stop straight away
+
+
+def test_map_day_and_reasons():
+    out = json.loads(subprocess.run(["node", ROOT / "tests" / "more.mjs"], capture_output=True, text=True, check=True).stdout)
+    assert out["one"] and out["two"] and out["rest"]
+    assert out["orders"] == 24                                                   # 27 orders of three tyres, less the 3 of one kind
+    assert out["smooth"] == [5, 6, None]
+    assert out["window"] == [1, 3]
+    assert out["same"] and out["dry"] and out["variety"] > 35
+    assert out["grid"][0] >= 3 and out["grid"][1] <= 14
+    assert out["row"] == [[3, 1], [3, 1], [2, 2], [9, 1]]                         # the first try counts, a missed day starts again
+    assert out["rival"] == [2, 1]
+    why = json.loads((ROOT / "web" / "data" / "why.json").read_text())
+    for race_id, race in why["races"].items():
+        strength = [sum(p) for p in race["parts"]]
+        chance = [math.exp(s) for s in strength]
+        assert all(abs(c / sum(chance) - w) < 0.02 for c, w in zip(chance, race["win"])), race_id
+
+
+def test_circuits():
+    from tools.build_circuits import DATA, facts
+    known = {c["id"]: c for c in json.loads((DATA / "circuits.json").read_text(encoding="utf-8"))}
+    assert set(known) == {int(f.stem) for f in DATA.glob("20*.json")}
+    for race_id in (202606, 202610, 202623):
+        now = facts(json.loads((DATA / f"{race_id}.json").read_text())["race"])
+        assert now.items() <= known[race_id].items()
+    assert known[202606]["pass"] == min(c["pass"] for i, c in known.items() if i > 202600)   # nobody gets past in Monaco
+    out = json.loads(subprocess.run(["node", ROOT / "tests" / "more.mjs"], capture_output=True, text=True, check=True).stdout)
+    assert out["rank"] == [0, 1, 0.5]
+    assert "vertaking is hard" in out["monaco"]
+
+
+def test_a_drive_through_is_no_tyre_change():
+    from strategy.laps import tyre_changes
+    laps = pd.DataFrame({"driver_number": [1] * 6 + [2] * 3, "lap_number": [1, 2, 3, 4, 5, 6, 1, 2, 3],
+                         "compound": ["HARD"] * 4 + ["SOFT"] * 2 + ["HARD"] * 3, "age": [0, 1, 2, 3, 3, 4, 5, 0, 1],
+                         "stint": [1, 1, 2, 2, 3, 3, 1, 2, 2]})
+    pits, sets = tyre_changes(laps)
+    assert pits.tolist() == [False, False, False, True, False, False, True, False, False]
+    assert sets.tolist() == [1, 1, 1, 1, 2, 2, 1, 2, 2]
+
+
+def test_real_strategies():
+    data = ROOT / "web" / "data"
+    out = json.loads(subprocess.run(["node", ROOT / "tests" / "more.mjs"], capture_output=True, text=True, check=True).stdout)
+    assert out["events"] == [{"lap": 2, "kind": "SC", "laps": 2}, {"lap": 5, "kind": "VSC", "laps": 1}, {"lap": 6, "kind": "SC", "laps": 1}]
+    assert out["calls"] == ["Ada had the best strategy, 0.9 places better than those of the others. Bo’s cost 1.2 places.",
+                            "Every strategy in this race was worth about the same.",
+                            "Nobody did clearly better than the others. Bo’s cost 0.6 places."]
+    for race_id, calls in json.loads((data / "calls.json").read_text()).items():
+        site = json.loads((data / f"{race_id}.json").read_text())
+        assert abs(sum(gain for _, gain, _ in calls)) < len(calls) / 2           # not everybody can beat the others
+        for driver, _, best in calls:
+            assert not site["race"]["drivers"][driver]["retired"] and site["plans"][driver]["stops"]
+            assert len({best["start"], *(s["tyre"] for s in best["stops"])}) > 1    # the rules ask for two kinds

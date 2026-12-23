@@ -91,3 +91,9 @@ def test_practice_pace_sees_through_tyres():
     runs = pd.DataFrame(rows)
     assert runs[runs.number == 1].seconds.median() > runs[runs.number == 4].seconds.median()
     assert list(weekend_pace(runs).sort_values().index) == [1, 2, 3, 4]
+
+
+def test_lapped_cars_have_not_retired():
+    from race.data import reached_the_flag
+    assert all(map(reached_the_flag, ["Finished", "Lapped", "+1 Lap", "+6 Laps"]))
+    assert not any(map(reached_the_flag, ["Engine", "Retired", "Disqualified", "Did not start", "Collision damage"]))

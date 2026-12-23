@@ -20,6 +20,18 @@ def complete(session: int) -> bool:
     return (FOLDER / f"{session}_position.json.gz").exists()
 
 
+def tyre_changes(laps: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
+    """Whether new tyres went on at the end of each lap, and a number for every set of tyres.
+
+    OpenF1 also begins a new stint when a car only drives through the pit lane, for a penalty or
+    behind the safety car. The tyres are then the same kind and just one or two laps older."""
+    car = laps.groupby("driver_number")
+    last = laps.lap_number == car.lap_number.transform("max")
+    same = (car.compound.shift(-1) == laps.compound) & (car.age.shift(-1) - laps.age).isin([1, 2])
+    pits = (car.stint.shift(-1) != laps.stint) & ~same & ~last
+    return pits, 1 + pits.groupby(laps.driver_number).shift(1, fill_value=False).groupby(laps.driver_number).cumsum()
+
+
 def race_laps(session: dict, results: pd.DataFrame) -> pd.DataFrame:
     """Columns: driver, lap, time, end (seconds since the start), position, compound, age, stint,
     pits (a stop at the end of this lap), out (first lap after a stop), neutral, wet, track_temp."""
@@ -44,8 +56,7 @@ def race_laps(session: dict, results: pd.DataFrame) -> pd.DataFrame:
         laps.loc[rows, "age"] = (s["tyre_age_at_start"] or 0) + laps.lap_number[rows] - s["lap_start"]
         laps.loc[rows, "stint"] = s["stint_number"]
 
-    last = laps.groupby("driver_number").lap_number.transform("max")
-    laps["pits"] = (laps.groupby("driver_number").stint.shift(-1) != laps.stint) & (laps.lap_number < last)
+    laps["pits"], laps["stint"] = tyre_changes(laps)
     laps["out"] = laps.groupby("driver_number").pits.shift(1, fill_value=False)
     laps["neutral"] = _neutral(key, laps, zero)
 

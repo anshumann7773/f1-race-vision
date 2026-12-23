@@ -5,7 +5,7 @@ from urllib.request import Request, urlopen
 
 import pandas as pd
 
-from .data import DATA, SUCCESSOR
+from .data import DATA, SUCCESSOR, reached_the_flag
 
 API = "https://api.jolpi.ca/ergast/f1"
 
@@ -22,7 +22,7 @@ def race_rows(race: dict) -> list:
         "date": race["date"], "circuit": race["Circuit"]["circuitId"], "driver": r["Driver"]["driverId"],
         "code": r["Driver"].get("code"), "team": SUCCESSOR.get(*[r["Constructor"]["constructorId"]] * 2),
         "grid": int(r["grid"]) or len(race["Results"]), "finish": int(r["position"]), "laps": int(r["laps"]),
-        "points": float(r["points"]), "retired": r["status"] not in ("Finished", "Lapped") and "Lap" not in r["status"],
+        "points": float(r["points"]), "retired": not reached_the_flag(r["status"]),
         "started": r["status"] != "Did not start",
     } for r in race["Results"]]
 
