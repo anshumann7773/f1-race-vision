@@ -11,11 +11,19 @@ The circuits are drawn in 3D with their real hills (2.4 times higher than in rea
 ![Behind Oscar Piastri in Monza](docs/behind.jpg)
 
 - **Strategy:** drag pit stops, change tyres, or let it look for the best strategy. A link always leads back to exactly the race you set up. You can also take over a race in the middle, with the real gaps and tyres of that lap.
+- **What if:** send out a safety car on any lap or start from another place. A chart shows, lap by lap, where your strategy gains and loses against the real one.
+- **Race it live:** you are the pit wall. The race runs, and you decide when to stop and for which tyres. A link challenges a friend to the same race with the same luck.
+- **Save a video:** a square film of your race for posting, made in the browser.
 - **Race:** how each driver's chance of winning changed, lap by lap, worked out without knowing the end.
+- **Title fight:** each driver's chance of becoming champion after every race of the season.
 - **Camera:** finds the cars in a photo, a video or your webcam, names the teams and times them at a line. The running order goes into the winning chances.
 - **Questions:** a small vision-language model answers questions about the picture and reads car numbers. It runs on your own device, like everything else here.
 
 All races of 2025 and 2026 are included.
+
+![A live race from the pit wall](docs/live.jpg)
+
+![How the title fight of 2026 went](docs/title.jpg)
 
 ![Chances of winning during the race](docs/race.jpg)
 
@@ -34,6 +42,8 @@ Every race was predicted by models that had learned only from earlier races. The
 
 The model does not pick more winners than "pole position wins". It knows better how sure to be. Most of the gain comes from 2023 and 2024.
 
+The long runs from practice and the sprints were tested as an extra hint, corrected for tyre, tyre age and session ([race/practice.py](race/practice.py)). On 81 races the error went from 1.20 to 1.19 and the favourite won 54% instead of 53%. That can be luck (95% range of the gain: -0.02 to 0.04), so practice is not part of the model.
+
 | During the race, 70 races since 2024 | Error |
 |---|---:|
 | Chances from before the start | 1.23 |
@@ -47,6 +57,13 @@ The model does not pick more winners than "pole position wins". It knows better 
 | Finishing place wrong by (average) | 1.82 | 1.94 (starting place) |
 | Number of pit stops right | 49% | 40% (always the usual number) |
 | Lap time on worn tyres wrong by | 0.88% | 0.92% (no wear) |
+
+| Title, after every race of 2023 to 2026 | Undercut | Points only |
+|---|---:|---:|
+| Error | **0.46** | 0.57 |
+| Favourite was the later champion | 87% | 81% |
+
+Four seasons are few, and they differ. In 2025 the model saw the champion long before the points did (83% against 35%). In 2026 it was the other way round (64% against 91%): it took a while to trust Antonelli.
 
 | Camera, 122 photos of 2026 cars | Result |
 |---|---:|
@@ -64,8 +81,9 @@ For the winner alone, the simulator before the start is about as good as chances
 2. **Tyres** ([strategy/tyres.py](strategy/tyres.py)): learns from every lap since 2023 how each tyre wears, in general and at each circuit. A new circuit starts from the general behaviour.
 3. **Pit walls** ([strategy/events.py](strategy/events.py)): a small neural network has learned when real teams stop. The other cars in the simulation follow it, so they react to safety cars and worn tyres.
 4. **Simulator** ([web/sim.js](web/sim.js)): drives lap by lap with overtaking, traffic, safety cars, slow stops and retirements. The same file runs in the browser and in the tests.
-5. **Camera** ([vision/](vision), [web/vision.js](web/vision.js)): one network finds the cars (D-FINE), a second one describes each car (SigLIP 2), and a small layer trained on free photos turns the description into a team. A tracker follows each car and takes its time at a line. The two cars of a team look almost the same, so it keeps several possible stories and lets later laps decide. Replaying 68 real races, 88% of the passings get the right driver even if the picture alone is right only 60% of the time.
-6. **Language model** ([web/ask.js](web/ask.js)): Qwen3.5 with 0.8 billion parameters. It does not know the cars of 2026, so the teams found by the camera are written into the question.
+5. **Title fight** ([race/title.py](race/title.py)): a second ranking model without starting grids, because nobody knows those for future races. It races the rest of the season 20,000 times and lets the form of drivers and teams drift on the way.
+6. **Camera** ([vision/](vision), [web/vision.js](web/vision.js)): one network finds the cars (D-FINE), a second one describes each car (SigLIP 2), and a small layer trained on free photos turns the description into a team. A tracker follows each car and takes its time at a line. The two cars of a team look almost the same, so it keeps several possible stories and lets later laps decide. Replaying 68 real races, 88% of the passings get the right driver even if the picture alone is right only 60% of the time.
+7. **Language model** ([web/ask.js](web/ask.js)): Qwen3.5 with 0.8 billion parameters. It does not know the cars of 2026, so the teams found by the camera are written into the question.
 
 Three lessons from building the camera. Describing the cars with a network trained on captions (SigLIP 2) instead of pictures alone (DINOv2) lifted the right teams from 50% to about 80% with the same photos. And the smaller 16-bit versions of both networks gave wrong numbers on Apple's graphics chips, without any error, so the page uses versions that were checked against the processor. A third one: browsers skip parts of a video when its speed changes, so the page moves through a video picture by picture.
 
@@ -85,6 +103,9 @@ python -m pytest                    # a few seconds
 python evaluate.py                  # the ranking model, under a minute
 python -m race.openf1               # downloads tyres and laps, about 35 minutes
 python evaluate_strategy.py         # the simulator, about 4 minutes
+python evaluate_title.py            # the title fight, about a minute
+python -m race.openf1 practice      # practice laps, only for the next test, more than an hour
+python evaluate_practice.py         # does practice help? under a minute
 python tools/build_site.py 2026     # the data of the website
 python -m vision.photos             # free photos from Wikimedia Commons, slow because downloads are limited
 python -m vision.learn              # teaches the camera the teams, about two minutes
@@ -94,6 +115,8 @@ python -m vision.watch race.mp4     # the camera without the browser
 ## Limits
 
 - The simulated races are always dry.
+- The camera has not been tested on a real race video yet, only on photos and on a film made from them.
+- In the live race your car never breaks down. The other cars can.
 - Every new season changes the cars. The model needs a few races to notice.
 - Team orders, damage and penalties are not modelled.
 - The settings of the ranking model were chosen on 2016 to 2022. The simulator was improved while looking at races since 2024, so its numbers are a little too kind.
