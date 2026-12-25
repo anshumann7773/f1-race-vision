@@ -198,3 +198,7 @@ def test_real_strategies():
         for driver, _, best in calls:
             assert not site["race"]["drivers"][driver]["retired"] and site["plans"][driver]["stops"]
             assert len({best["start"], *(s["tyre"] for s in best["stops"])}) > 1    # the rules ask for two kinds
+
+
+def test_the_car_its_air_and_the_slow_motion_undercut():
+    subprocess.run(["node", "tests/car.mjs"], check=True)

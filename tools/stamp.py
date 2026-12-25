@@ -12,7 +12,7 @@ from pathlib import Path
 
 def stamp(text, version):
     """Adds ?v=version to the addresses of our own scripts, styles and data."""
-    name = r'(?:\./|\.\./)?[\w./${}-]+\.(?:js|css|json)'                 # a file next to the page, never https://
+    name = r'(?:\./|\.\./)?[\w./${}-]+\.(?:js|css|json|bin|webp)'                 # a file next to the page, never https://
     return re.sub(rf'(["`])({name})\1', rf'\1\2?v={version}\1', text)
 
 
