@@ -45,10 +45,12 @@ export class Trick {
     const c = this.canvas, r = Math.min(2, devicePixelRatio || 1), W = c.clientWidth, H = c.clientHeight; if (!W || !this.sum) return; if (c.width !== Math.round(W * r) || c.height !== Math.round(H * r)) { c.width = Math.round(W * r); c.height = Math.round(H * r); }
     const x = this.x, s = this.now(), length = Math.min(W * 0.36, 620), high = length / 4, second = Math.min(W * 0.2, 300), road = H * 0.70; x.setTransform(r, 0, 0, r, 0, 0); x.fillStyle = "#08090b"; x.fillRect(0, 0, W, H);
     // The picture follows both cars while they are close, and the one on the road while the other is in the pits.
-    const far = clamp((Math.abs(s.gap) - 3) / 4), want = s.gap > 0 ? -s.gap / 2 * (1 - far) : -s.gap / 2 * (1 - far) - s.gap * far; this.focus += (want - this.focus) * (dt > 0.1 ? 1 : 1 - Math.exp(-6 * dt)); if (calm) this.focus = want;
+    // A car's length is added to the gap, so that one never drives into the other.
+    const apart = (gap) => Math.sign(gap) * (length * 0.98 * soft(Math.min(1, Math.abs(gap) / 0.5)) / second + Math.abs(gap) * 0.3), wide = apart(s.gap);
+    const far = clamp((Math.abs(s.gap) - 3) / 4), want = -wide / 2 * (1 - far) - (wide > 0 ? 0 : wide * far); this.focus += (want - this.focus) * (dt > 0.1 ? 1 : 1 - Math.exp(-6 * dt)); if (calm) this.focus = want;
     const light = x.createLinearGradient(0, road - 6, 0, H); light.addColorStop(0, "#1d1f23"); light.addColorStop(1, "#08090b"); x.fillStyle = light; x.fillRect(0, road - 6, W, H - road + 6);
     x.lineCap = "round"; for (const l of this.lines) { const near = l.y ** 1.5, speed = 0.75 + 1.5 * near, q = (((l.x - this.roll * speed) % 1.5) + 1.5) % 1.5 - 0.25; x.strokeStyle = `rgb(200 214 232 / ${0.05 + 0.10 * near})`; x.lineWidth = 0.8 + 1.4 * near; const y = road + 4 + near * (H - road - 8); x.beginPath(); x.moveTo(q * W, y); x.lineTo((q + l.l * (0.4 + near)) * W, y); x.stroke(); }
-    const place = (gap) => W * 0.5 + (-gap - this.focus) * second, them = place(0), you = place(s.gap);
+    const place = (at) => W * 0.5 + (-at - this.focus) * second, them = place(0), you = place(wide);
     // Slow, stirred air behind the leader
     const lead = s.gap >= 0 ? them : you, back = s.gap >= 0 ? you : them; for (let i = 0; i < 60; i++) { const a = (i * 0.618 + this.roll * 0.8) % 1, px = lead - length * 0.46 - a * second * 3.2, py = road - high * (0.12 + 0.75 * ((i * 0.381) % 1)) + Math.sin(this.roll * 9 + i * 2.1) * 5; x.strokeStyle = `rgb(${a < 0.4 ? "255 122 42" : "111 155 255"} / ${0.30 * (1 - a)})`; x.lineWidth = 1.3; x.beginPath(); x.moveTo(px, py); x.lineTo(px + 16 + 30 * ((i * 0.27) % 1), py + Math.cos(this.roll * 9 + i) * 3); x.stroke(); }
     const first = s.gap >= 0 ? ["you", "them"] : ["them", "you"]; for (const who of first) this.car(who === "you" ? you : them, road, length, `${who}_${s[who]}`, who === "you" ? s.youStop : s.themStop);
