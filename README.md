@@ -2,7 +2,15 @@
 
 **[Try it in your browser](https://anshumann7773.github.io/f1-race-vision/)**
 
-Move a pit stop in a real Formula 1 race and see how the result changes. Behind the page are models trained on past races and a simulator that drives each race thousands of times, right in your browser.
+Take a Formula 1 car apart, then win a real race with it. The page starts with a 3D car whose parts you can try out one by one, and ends in a simulator that shows what another pit stop would have changed in any race of 2025 and 2026. Behind it are models trained on past races and an air flow calculated for this exact car. Everything runs in your browser.
+
+![Driving, taking the car apart, blowing smoke over it, moving its wings, braking and using the battery](docs/opening.webp)
+
+![The car in its own wind: smoke that follows the pointer](docs/car.jpg)
+
+![Drawing a wing into the wind tunnel](docs/tunnel.jpg)
+
+Then move a pit stop in a real race and see how the result changes.
 
 ![A safety car comes out, and the search finds the lap to stop on](docs/demo.gif)
 
@@ -12,8 +20,11 @@ The circuits are drawn in 3D with their real rises and falls (2.4 times higher t
 
 ![Behind Lewis Hamilton in Spa-Francorchamps](docs/behind.jpg)
 
-**Show me around** at the top of the page works the controls for you, in about a minute.
+**Show me how**, beside the simulator, works the controls for you in about a minute.
 
+- **The car, part by part:** hold smoke into the wind, flatten the wings, look under the floor, brake from 320 to 80 km/h until the discs glow, spend the battery, wear out the tyres and follow another car.
+- **Wind tunnel:** draw any shape, or your name, and a flow simulation on the graphics chip shows the air around it, with drag and downforce.
+- **The undercut in slow motion:** choose the gap and how soon the rival answers. The seconds come from the tyre model of the chosen circuit.
 - **Strategy:** drag pit stops, change tyres, or let it look for the best strategy. A link always leads back to exactly the race you set up. You can also take over a race in the middle, with the real gaps and tyres of that lap.
 - **What if:** send out a safety car on any lap or start from another place. A chart shows, lap by lap, where your strategy gains and loses against the real one.
 - **Race it live:** you are the pit wall. The race runs, and you decide when to stop and for which tyres. A link challenges a friend to the same race with the same luck.
@@ -32,6 +43,8 @@ The circuits are drawn in 3D with their real rises and falls (2.4 times higher t
 
 All races of 2025 and 2026 are included.
 
+![The undercut in slow motion, with two cars](docs/trick.jpg)
+
 ![A live race from the pit wall](docs/live.jpg)
 
 ![The map of pit stops for Lewis Hamilton in Spa-Francorchamps](docs/map.jpg)
@@ -46,7 +59,7 @@ All races of 2025 and 2026 are included.
 
 ![How the title fight of 2026 went](docs/title.jpg)
 
-![The season of 2025 with one result changed](docs/rewrite.jpg)
+![All results of 2026 in one table, ready to be changed](docs/rewrite.jpg)
 
 ![Chances of winning during the race](docs/race.jpg)
 
@@ -113,6 +126,15 @@ For the winner alone, the simulator before the start is about as good as chances
 
 ## How it works
 
+The opening:
+
+- **The car** ([web/car.js](web/car.js)) is not a downloaded model. Every surface is made by code from the main measures of the 2026 rules (wheelbase, width, tyres, narrower floor). It belongs to no team.
+- **The air** ([tools/air.py](tools/air.py)) comes from a lattice Boltzmann simulation of this car: 3.3 million cells of 2.75 cm for the right half, with a moving road and turning wheels, and a second pass on cells of half that size around the floor. The result, 4 cm apart, is what the page loads (about 0.4 MB for each position of the wings). The smoke is traced through it in the browser.
+- **The wind tunnel** ([web/tunnel.js](web/tunnel.js)) uses the same method in two dimensions, live, on 512 × 192 cells in WebGL.
+- **Other numbers** on the way: the braking energy is that of 800 kg slowed by a simple grip model, of which the electric motor can take 350 kW. The remaining downforce behind another car is what the FIA expected from the 2026 rules (about 80% at 10 metres, 90% at 20). The tyre curve is the model's own.
+
+The race:
+
 1. **Ranking model** ([race/](race)): gives each driver a strength from starting place, qualifying gap, form, team and reliability, and turns the strengths into chances (Plackett-Luce). It is trained again before every race.
 2. **Tyres** ([strategy/tyres.py](strategy/tyres.py)): learns from every lap since 2023 how each tyre wears, in general and at each circuit. A new circuit starts from the general behaviour.
 3. **Pit walls** ([strategy/events.py](strategy/events.py)): a small neural network has learned when real teams stop. The other cars in the simulation follow it, so they react to safety cars and worn tyres.
@@ -151,6 +173,9 @@ python tools/build_title.py         # the title fight
 python tools/build_season.py        # all results, for rewriting the season
 python tools/build_circuits.py      # what sets the circuits apart
 python tools/build_calls.py         # what every real strategy was worth, about 20 minutes
+node tools/car_triangles.mjs data/air   # the 3D car as triangles, needs Playwright and the local server on port 8123
+python tools/air.py data/air        # the air around the car, needs numba, about an hour
+node tools/side_view.mjs            # the two cars of the slow-motion undercut
 python -m vision.photos             # free photos from Wikimedia Commons, slow because downloads are limited
 python -m vision.learn              # teaches the camera the teams, about ten minutes
 python -m vision.watch race.mp4     # the camera without the browser
@@ -158,6 +183,7 @@ python -m vision.watch race.mp4     # the camera without the browser
 
 ## Limits
 
+- The air is slower and thicker than around a real car (a far lower Reynolds number), because the cells are centimetres large. The flow looks right in its main lines: high pressure at the nose, air thrown upwards by the rear wing, a slow wake. Don't read forces from it. The drawn shapes in the wind tunnel live in a flat world, so compare them only with each other.
 - The simulated races are always dry.
 - The camera has not been tested on a real race video yet, only on photos, on damaged copies of them and on a film made from them.
 - In the live race your car never breaks down. The other cars can.
