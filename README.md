@@ -162,6 +162,17 @@ python -m vision.watch race.mp4     # the camera without the browser
 - Team orders, damage and penalties are not modelled.
 - The settings of the ranking model were chosen on 2016 to 2022. The simulator was improved while looking at races since 2024, so its numbers are a little too kind.
 
-Data: [OpenF1](https://openf1.org), [Jolpica](https://github.com/jolpica/jolpica-f1) and two copies of its results on Hugging Face. Photos: Wikimedia Commons, [all credits](https://anshumann7773.github.io/f1-race-vision/credits.html). Font: Mona Sans (Open Font License). 3D drawing: three.js (MIT). Not connected to Formula 1, the FIA or any team.
+## Licence
+
+The code is under the [MIT licence](LICENSE). Some things in this repository belong to others and keep their own terms:
+
+| What | From | Licence |
+|---|---|---|
+| Race data in `web/data` and `results` | [OpenF1](https://openf1.org) and [Jolpica](https://github.com/jolpica/jolpica-f1), and for older seasons two copies of their results on Hugging Face ([1](https://huggingface.co/datasets/EduDevCommons/formula1-race-results), [2](https://huggingface.co/datasets/open-data-benchmarks/formula1-world-championship-history)) | CC BY-NC-SA 4.0, not for commercial use. The two copies are marked CC BY 4.0. |
+| Photos in `web/samples` and in the pictures in `docs` | Wikimedia Commons | CC BY 4.0 or CC BY-SA 4.0, [credits for each one](https://anshumann7773.github.io/f1-race-vision/credits.html) |
+| Font in `web/fonts` | Mona Sans | SIL Open Font License |
+| 3D drawing in `web/lib` | three.js | MIT |
+
+Not connected to Formula 1, the FIA or any team.
 
 By Anshuman Chavan, developed with an AI coding assistant.
