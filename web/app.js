@@ -16,6 +16,8 @@ import { showRewrite } from "./rewrite.js";
 import { adviser, showUndercut } from "./undercut.js";
 import { canFilm, film } from "./clip.js";
 import { endTour, startTour } from "./tour.js";
+import { Trick } from "./trick.js";
+import { tyreLoss } from "./sim.js";
 import { Game, SPEEDS, ordinal, tyreName } from "./game.js";
 
 const $ = (id) => document.getElementById(id);
@@ -37,6 +39,29 @@ import("./world.js").then(({ World }) => { world = new World($("track"), $("labe
   if (app.glow) world?.setDriver(app.glow);
   setSpace();
 });
+
+// The menu goes away while reading on and comes back on the way up.
+{ const bar = document.querySelector(".top"); let last = scrollY; addEventListener("scroll", () => { const y = scrollY; if (Math.abs(y - last) < 6) return; bar.classList.toggle("gone", y > last && y > 80); bar.classList.toggle("over", y > 80); last = y; }, { passive: true }); bar.addEventListener("focusin", () => bar.classList.remove("gone")); }
+
+// Tabs keep the width of what they hide, because the charts are drawn to fit.
+for (const box of document.querySelectorAll("[data-tabs]")) {
+  const pages = [...document.querySelectorAll(box.dataset.tabs === "race" ? "#why, #calls" : ".outcome .unfold")], buttons = [...box.children];
+  const show = (k) => { pages.forEach((p, i) => p.classList.toggle("away", i !== k)); buttons.forEach((b, i) => b.setAttribute("aria-pressed", i === k)); };
+  // A page without data for this race takes its button away.
+  const check = () => { buttons.forEach((b, i) => (b.hidden = pages[i].hidden)); const open = buttons.findIndex((b) => b.getAttribute("aria-pressed") === "true"); if (pages[open].hidden) { const k = pages.findIndex((p) => !p.hidden); if (k >= 0) show(k); } };
+  buttons.forEach((b, k) => b.addEventListener("click", () => show(k))); show(0); check();
+  for (const p of pages) new MutationObserver(check).observe(p, { attributes: true, attributeFilter: ["hidden"] });
+}
+for (const b of document.querySelectorAll("[data-more]")) b.addEventListener("click", () => { $(b.dataset.more).classList.remove("folded"); b.remove(); });
+
+const trick = (window.trick = new Trick());
+
+// The car at the top of the page. Without WebGL 2 its words stay, and the page starts with a picture.
+let inside = null;
+const facts = () => app.site && { place: app.site.place, lost: (tyre, age) => { const curve = app.site.race.tyres[tyre.toUpperCase()]; return (app.site.race.base / 100) * (tyreLoss(curve, age) - tyreLoss(curve, 0)); } };
+document.fonts.load("800 40px Mona").catch(() => {}).then(() => import("./inside.js")).then(({ Inside }) => { inside = new Inside($("inside"), facts()); window.insideCar = inside; }).catch((e) => { console.warn(e); $("inside").classList.add("flat"); $("start").querySelector("p").textContent = "Take real races, change the pit stops, and see what would have happened. The 3D car needs a browser with WebGL."; });
+
+import("./tunnel.js").then(async (m) => { await document.fonts.ready; window.tunnel = m.setupTunnel(); }).catch((e) => { console.warn(e); $("tunnel").hidden = true; });
 
 // --- The simulations run in the background. Only the newest answer of each kind counts. ---
 const worker = new Worker("worker.js", { type: "module" });
@@ -77,6 +102,8 @@ async function loadRace(id, wanted) {
   drawCircuit();
   drawUndercut();
   raceChanged();
+  inside?.know(facts());
+  trick.know(site);
 }
 
 async function openRace(id) {
@@ -86,7 +113,7 @@ async function openRace(id) {
 
 function chooseDriver(wanted) {
   const d = app.site.race.drivers[app.driver], paint = paintOf(d.team, Number(String(app.site.race.id).slice(0, 4)));
-  for (const [name, value] of [["--glow", paint.glow], ["--on", paint.on], ["--mark", paint.mark]]) document.documentElement.style.setProperty(name, value);
+  for (const [name, value] of [["--glow", paint.glow], ["--on", paint.on], ["--mark", paint.glow]]) document.documentElement.style.setProperty(name, value);
   app.glow = paint.glow;
   world?.setDriver(paint.glow);
   $("driver-button").innerHTML = `<strong>${d.number}</strong><span><b><span class="first">${d.first} </span>${d.last}</b><span>${d.teamName}</span></span>`;
@@ -523,14 +550,14 @@ function updateTower(cars, lap) {
 }
 
 // --- The live race (web/game.js) ---
-const HEADLINE = document.querySelector("h1").innerHTML;
+const HEADLINE = document.querySelector(".intro h2").innerHTML;
 function goLive(challenge = null) {
   endTour();
   const d = app.site.race.drivers[app.driver], race = { ...startFrom(app.site.race, app.driver, app.grid), events: [] };
   race.drivers = race.drivers.map((x, i) => (i === app.driver ? { ...x, retire: 0 } : x));       // your own car always holds
   if (world && world.mode !== "circuit") $("view-circuit").click();
   $("strategy").classList.add("live"); $("strategy").classList.remove("over");
-  document.querySelector("h1").innerHTML = "Your race, your&nbsp;call.";
+  document.querySelector(".intro h2").innerHTML = "Your race, your&nbsp;call.";
   document.querySelector(".deck:not(.game)").hidden = true; $("game").hidden = false;
   app.game = null; app.waiting = { race, challenge, usual: work("usual", { kind: "simulate", race, options: { runs: 1500, seed: 11 } }) };
   app.record = realRecord().slice(0, 1).map((r) => ({ ...r, cars: race.drivers.map((x, i) => ({ i, gap: x.grid * 0.25, tyre: -1, age: 0 })).sort((a, b) => a.gap - b.gap) }));
@@ -548,7 +575,7 @@ function goLive(challenge = null) {
 function leaveGame() {
   app.game = app.waiting = null;
   $("strategy").classList.remove("live", "over");
-  document.querySelector("h1").innerHTML = HEADLINE;
+  document.querySelector(".intro h2").innerHTML = HEADLINE;
   document.querySelector(".deck:not(.game)").hidden = false; $("game").hidden = true;
   setPlaying(true); setSpace();
   showOnTrack(current(), { [app.driver]: app.plan });

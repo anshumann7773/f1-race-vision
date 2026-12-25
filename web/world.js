@@ -28,7 +28,7 @@ export class World {
     this.scene.add(sun);
     this.scene.environment = studio(this.renderer);
     this.scene.environmentIntensity = 0.55;
-    this.scene.fog = new T.FogExp2("#0e1013", 0);
+    this.scene.fog = new T.FogExp2("#0a0b0d", 0);
     this.circuit = new T.Group();
     this.scene.add(this.circuit);
     this.wall = new T.MeshLambertMaterial({ color: "#24282d", side: T.DoubleSide });

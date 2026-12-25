@@ -68,7 +68,7 @@ export async function showProof(tip) {
   honest.classList.add("square");
   drawCalibration(honest, p.before.calibration, tip);
 
-  const m = p.during.models, names = [["chances from before the race", "Before the start", "#8d9299"], ["model, running order only", "Running order", "#000000"], ["simulator and model", "Everything", "var(--mark)", true]];
+  const m = p.during.models, names = [["chances from before the race", "Before the start", "#8d9299"], ["model, running order only", "Running order", "#eceae6"], ["simulator and model", "Everything", "var(--mark)", true]];
   drawPhases(claim("The running order alone says a lot, and a camera can see it",
     `During ${p.during.races} races, the error of the chances falls lap by lap. Someone who only sees who is in front gets most of the way: the average error falls from ${m["chances from before the race"].log_loss.toFixed(2)} to ${m["model, running order only"].log_loss.toFixed(2)}. Gaps, tyres and the simulator bring it down to ${m["simulator and model"].log_loss.toFixed(2)}.`,
     "Error of the chance given to the later winner (log loss). Zero would be perfect."),

@@ -29,7 +29,7 @@ function text(c, words, x, y, size, { colour = "#fff", weight = 600, align = "le
   return c.measureText(words).width;
 }
 
-const NIGHT = "#0e1013", PANEL = "#14171b", LINE = "#2b3037", QUIET = "#9aa1aa";
+const NIGHT = "#0a0b0d", PANEL = "#101215", LINE = "#2a2c31", QUIET = "#9aa1aa";
 
 function draw(c, source, facts, view, labels, lap) {
   const deck = 330, head = 132, high = SIZE - deck, edge = 52, wide = SIZE - 2 * edge;
@@ -43,13 +43,13 @@ function draw(c, source, facts, view, labels, lap) {
     const size = l.me ? 28 : 23;
     c.font = `600 ${size}px Mona`;
     const w = c.measureText(l.text).width + 20, x = x0 + l.x * k - w / 2, y = y0 + l.y * k - size - 12;
-    c.fillStyle = l.me ? facts.accent : "rgba(14,16,19,.88)"; c.beginPath(); c.roundRect(x, y, w, size + 14, 5); c.fill();
+    c.fillStyle = l.me ? facts.accent : "rgba(10,11,13,.88)"; c.beginPath(); c.roundRect(x, y, w, size + 14, 5); c.fill();
     c.fillStyle = l.me ? facts.on : "#fff"; c.textAlign = "left"; c.fillText(l.text, x + 10, y + size * 1.1);
   }
   c.restore();
   // The headline stays readable when the circuit reaches up to it.
   const shade = c.createLinearGradient(0, 0, 0, head + 60);
-  shade.addColorStop(0, NIGHT); shade.addColorStop(0.6, "rgba(14,16,19,.85)"); shade.addColorStop(1, "rgba(14,16,19,0)");
+  shade.addColorStop(0, NIGHT); shade.addColorStop(0.6, "rgba(10,11,13,.85)"); shade.addColorStop(1, "rgba(10,11,13,0)");
   c.fillStyle = shade; c.fillRect(0, 0, SIZE, head + 60);
   text(c, facts.title, edge, 92, 54, { most: wide });
   // The deck: the chance, the strategy and where the race is.

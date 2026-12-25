@@ -122,7 +122,7 @@ function draw() {
   const low = Math.min(...ready), high = Math.max(low + 2, Math.min(low + 6, Math.max(...ready)));
   const n = map.laps.length, left = flat ? (small ? 52 : 168) : 46, wide = flat ? w - left : Math.min(w - left, 620), cw = wide / n, ch = flat ? (small ? 30 : 36) : Math.min(34, cw * 0.62);
   const rows = flat ? map.orders.length : n, tall = rows * ch, x = (c) => left + c.x * cw, y = (c) => (flat ? c.y : n - 1 - c.y) * ch;
-  const shade = (v) => (v ? `color-mix(in oklab, var(--mark) ${f(100 * Math.max(0.05, 1 - (v - low) / (high - low)) ** 1.25)}%, #eef0f2)` : "#f5f6f7");
+  const shade = (v) => (v ? `color-mix(in oklab, var(--mark) ${f(100 * Math.max(0.05, 1 - (v - low) / (high - low)) ** 1.25)}%, #17191d)` : "#101215");
   const dots = (tyres, px, py) => tyres.map((t, i) => `<circle cx="${px + i * 15}" cy="${f(py)}" r="5" fill="${COLOUR[t]}" stroke="rgb(0 0 0 / .28)"/>`).join("");
   let svg = map.cells.map((c, i) => `<rect data-i="${i}" x="${f(x(c) + 0.75)}" y="${f(y(c) + 0.75)}" width="${f(cw - 1.5)}" height="${f(ch - 1.5)}" rx="2" style="fill:${shade(values[i])}"/>`).join("");
   if (flat) map.orders.forEach((o, k) => { svg += dots(o, 6, (k + 0.5) * ch) + (small ? "" : `<text x="36" y="${f((k + 0.5) * ch + 4.5)}">${list(o)}</text>`); });

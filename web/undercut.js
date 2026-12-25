@@ -65,7 +65,7 @@ function draw({ duels, weights, races }) {
   for (let s = 0; s <= NEAR; s++) svg += `<text x="${f(x(s))}" y="${edge.at(-1) + 20}" text-anchor="${s === NEAR ? "end" : "middle"}">${s}${s === NEAR ? " s" : ""}</text>`;
   svg += `<text x="${w - right}" y="${edge.at(-1) + 42}" text-anchor="end">Gap to the car ahead, one lap before the stop</text>`;
   const dot = (d, k) => {
-    const mine = d.race === site.race.id, colour = mine ? "var(--glow)" : d.won ? "#dfe3e7" : "#8b939d", r = mine ? 5 : 3.4;
+    const mine = d.race === site.race.id, colour = mine ? "var(--glow)" : d.won ? "#eceae6" : "#8b939d", r = mine ? 5 : 3.4;
     return `<circle data-k="${k}" cx="${f(spots[k][0])}" cy="${f(spots[k][1])}" r="${r}" fill="${d.won ? colour : "var(--night)"}" stroke="${colour}" stroke-width="1.5"/>`;
   };
   const order = duels.map((d, k) => [d, k]).sort((a, b) => (a[0].race === site.race.id) - (b[0].race === site.race.id));

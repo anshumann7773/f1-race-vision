@@ -1,7 +1,7 @@
 // What sets a circuit apart: how tyres wear there, and four numbers against the rest of the season.
 import { TYRES, tyreLoss } from "./sim.js";
 
-const $ = (id) => document.getElementById(id), f = (x) => x.toFixed(1), NAME = ["Soft", "Medium", "Hard"], INK = ["#d8333f", "#d39b00", "#7d858e"];
+const $ = (id) => document.getElementById(id), f = (x) => x.toFixed(1), NAME = ["Soft", "Medium", "Hard"], INK = ["#e8404a", "#f0c02c", "#e4e7ea"];
 const share = (v) => `${Math.round(100 * v)}%`;
 const TRAITS = [
   ["pit", "A pit stop costs", (v) => `${v.toFixed(1)} s`, ["A stop costs little time here", "A stop costs a lot of time here"]],

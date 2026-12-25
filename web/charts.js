@@ -108,7 +108,7 @@ export function drawRiver(box, site, { onPick, moment }) {
     const d = race.drivers[i], size = (p) => (i >= 0 ? p.win[i] : Math.max(0, 1 - order.reduce((s, k) => s + p.win[k], 0)));
     const from = floor.map((v) => v * high), to = points.map((p, k) => (floor[k] + size(p)) * high);
     const colour = d ? (d.second ? mix(d.colour, "#ffffff", 0.52) : d.colour) : "#4b4e54";
-    svg += `<path d="M${f(x[0])} ${f(from[0])}${curve(x, from)}L${f(x.at(-1))} ${f(to.at(-1))}${curve(x, to, true)}z" fill="${mix(colour, "#0e1013", d ? 0.58 : 0.72)}"/><path d="M${f(x[0])} ${f(from[0])}${curve(x, from)}" fill="none" stroke="${d ? colour : "#6b717a"}" stroke-width="2"/>`;
+    svg += `<path d="M${f(x[0])} ${f(from[0])}${curve(x, from)}L${f(x.at(-1))} ${f(to.at(-1))}${curve(x, to, true)}z" fill="${mix(colour, "#0a0b0d", d ? 0.58 : 0.72)}"/><path d="M${f(x[0])} ${f(from[0])}${curve(x, from)}" fill="none" stroke="${d ? colour : "#6b717a"}" stroke-width="2"/>`;
     labels += label(d ? d.last : "Everyone else", x, from, to, "#fff", small);
     floor = to.map((v) => v / high);
   }
