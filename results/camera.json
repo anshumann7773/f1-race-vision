@@ -2,8 +2,8 @@
  "photos": 129,
  "car_found": 122,
  "photographers": 18,
- "team_right": 0.9344262295081968,
- "street_called_racing": 0.0,
+ "team_right": 0.9590163934426229,
+ "street_called_racing": 0.011976047904191617,
  "per_team": {
   "alpine": {
    "photos": 13,
@@ -11,11 +11,11 @@
   },
   "aston_martin": {
    "photos": 10,
-   "right": 0.8
+   "right": 0.9
   },
   "audi": {
    "photos": 8,
-   "right": 0.875
+   "right": 1.0
   },
   "cadillac": {
    "photos": 10,
@@ -23,7 +23,7 @@
   },
   "ferrari": {
    "photos": 11,
-   "right": 0.9090909090909091
+   "right": 1.0
   },
   "haas": {
    "photos": 13,
@@ -35,11 +35,11 @@
   },
   "mercedes": {
    "photos": 11,
-   "right": 1.0
+   "right": 0.9090909090909091
   },
   "other": {
    "photos": 167,
-   "right": 1.0
+   "right": 0.9880239520958084
   },
   "rb": {
    "photos": 13,
@@ -51,28 +51,18 @@
   },
   "williams": {
    "photos": 12,
-   "right": 0.9166666666666666
+   "right": 1.0
   }
  },
  "mix_ups": [
   [
    "aston_martin",
    "mercedes",
-   2
-  ],
-  [
-   "audi",
-   "cadillac",
    1
   ],
   [
    "cadillac",
-   "audi",
-   1
-  ],
-  [
-   "ferrari",
-   "audi",
+   "mercedes",
    1
   ],
   [
@@ -81,16 +71,69 @@
    1
   ],
   [
+   "mercedes",
+   "audi",
+   1
+  ],
+  [
    "rb",
    "red_bull",
    1
   ],
   [
-   "williams",
+   "other",
+   "ferrari",
+   1
+  ],
+  [
+   "other",
    "cadillac",
    1
   ]
  ],
+ "damaged": {
+  "120 pixels wide": {
+   "right": 0.9344262295081968,
+   "learned_from_clear_photos_only": 0.9016393442622951,
+   "street_called_racing": 0.011976047904191617
+  },
+  "60 pixels wide": {
+   "right": 0.8524590163934426,
+   "learned_from_clear_photos_only": 0.7540983606557377,
+   "street_called_racing": 0.04790419161676647
+  },
+  "35 pixels wide": {
+   "right": 0.7295081967213115,
+   "learned_from_clear_photos_only": 0.18032786885245902,
+   "street_called_racing": 0.1497005988023952
+  },
+  "blurred a little": {
+   "right": 0.8442622950819673,
+   "learned_from_clear_photos_only": 0.4918032786885246,
+   "street_called_racing": 0.017964071856287425
+  },
+  "blurred a lot": {
+   "right": 0.7459016393442623,
+   "learned_from_clear_photos_only": 0.20491803278688525,
+   "street_called_racing": 0.0658682634730539
+  },
+  "compressed": {
+   "right": 0.7868852459016393,
+   "learned_from_clear_photos_only": 0.3770491803278688,
+   "street_called_racing": 0.023952095808383235
+  },
+  "dark": {
+   "right": 0.8934426229508197,
+   "learned_from_clear_photos_only": 0.819672131147541,
+   "street_called_racing": 0.0
+  },
+  "all together, like in a video": {
+   "right": 0.7459016393442623,
+   "learned_from_clear_photos_only": 0.14754098360655737,
+   "street_called_racing": 0.041916167664670656
+  }
+ },
+ "clear_photos_only": 0.9262295081967213,
  "drivers": {
   "alpine": {
    "photos": 13,
@@ -134,9 +177,9 @@
   },
   "williams": {
    "photos": 9,
-   "right": 0.7777777777777778,
+   "right": 0.6666666666666666,
    "most_common": 0.5555555555555556
   }
  },
- "driver_right": 0.47191011235955055
+ "driver_right": 0.4606741573033708
 }

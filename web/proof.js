@@ -102,5 +102,11 @@ export async function showProof(tip) {
       `The camera named the right team in ${pc(p.camera.team_right)} of ${p.camera.car_found} photos of 2026 cars. The photos of the photographer being tested were always left out of the training.`,
       "Share of photos with the right team."),
       teams.map(([t, v]) => ({ name: TEAM[t] || t.split("_").map((x) => x[0].toUpperCase() + x.slice(1)).join(" "), value: v.right })));
+    const hard = p.camera.damaged, video = hard["all together, like in a video"];
+    drawBars(claim("Small and blurred cars are harder",
+      `In a video, cars are often far away and smeared by their speed. So the same photos were made worse on purpose. A camera that had learned only from clear photos named ${pc(video.learned_from_clear_photos_only)} of the teams under such conditions. This one also learned from damaged copies, and names ${pc(video.right)}.`,
+      "Share of cars with the right team. No real race video has been tested yet."),
+      [["60 pixels wide", "Small"], ["blurred a lot", "Blurred"], ["all together, like in a video", "Like in a video"]].flatMap(([how, name]) => [
+        { name, value: hard[how].right }, { name: "Clear photos only", value: hard[how].learned_from_clear_photos_only, quiet: true }]));
   }
 }

@@ -21,7 +21,7 @@
      0.7822
     ],
     "team": "haas",
-    "sure": 0.7405,
+    "sure": 0.9136,
     "drivers": {}
    },
    {
@@ -32,7 +32,7 @@
      0.5781
     ],
     "team": "aston_martin",
-    "sure": 0.7103,
+    "sure": 0.6387,
     "drivers": {}
    },
    {
@@ -43,7 +43,7 @@
      0.644
     ],
     "team": "aston_martin",
-    "sure": 0.7586,
+    "sure": 0.799,
     "drivers": {}
    }
   ]

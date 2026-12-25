@@ -3,9 +3,12 @@ import subprocess
 
 import numpy as np
 import pytest
+from PIL import Image
 
 from tools.stamp import stamp
-from vision.detect import separate
+from vision.damage import TESTS, damaged, smear
+from vision.detect import CROP, crop, separate
+from vision.learn import rounds
 from vision.line import Passing, Standings, TimingLine
 from vision.track import Tracker, overlap
 
@@ -143,3 +146,25 @@ def test_every_file_of_the_website_gets_a_new_address():
     text = """import { a } from "./sim.js"; fetch(`data/${id}.json`); new Worker("worker.js"); import("https://cdn.example/x.js")"""
     new = stamp(text, "854a5fe")
     assert new == """import { a } from "./sim.js?v=854a5fe"; fetch(`data/${id}.json?v=854a5fe`); new Worker("worker.js?v=854a5fe"); import("https://cdn.example/x.js")"""
+
+
+def test_a_car_seen_by_a_video_camera():
+    rng = np.random.default_rng(0)
+    picture = Image.fromarray(rng.integers(0, 256, (300, 600, 3), np.uint8))
+    flat = np.full((4, 50, 3), 90, np.uint8)
+    assert (smear(flat, 7) == flat).all()                                  # nothing to blur in one colour
+    line = np.zeros((1, 21, 3), np.uint8)
+    line[0, 10] = 200
+    assert (smear(line, 5)[0, :, 0] > 0).sum() == 5 and smear(line, 5).sum() == line.sum()
+    for how in TESTS.values():
+        first, again = (damaged(picture, (100, 50, 500, 250), np.random.default_rng(1), **how) for _ in range(2))
+        assert first.shape == (CROP, CROP, 3) and (first == again).all()
+    clear = damaged(picture, (100, 50, 500, 250), rng, 400)
+    assert np.abs(clear.astype(int) - crop(picture, (100, 50, 500, 250))).mean() < 3   # no damage, the same car
+
+
+def test_a_photographer_is_never_split():
+    group = ["a"] * 5 + [f"p{i}" for i in range(20)] + [""] * 30 + ["a"] * 3
+    fold = rounds(group)
+    assert len({f for f, g in zip(fold, group) if g == "a"}) == 1 and fold.max() == 9
+    assert set(fold[25:55]) == set(range(10))

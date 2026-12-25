@@ -1,11 +1,14 @@
 """Teaches the camera the teams and drivers of 2026 from freely licensed photos.
 
     python -m vision.photos      downloads the photos (slow, because Wikimedia limits downloads)
-    python -m vision.learn       writes web/models/camera.json and results/camera.json, a few minutes
+    python -m vision.learn       writes web/models/camera.json and results/camera.json, about ten minutes
 
 Only the last step is trained: a linear layer on top of SigLIP 2's description of each car. That needs
 few pictures and no graphics card. The test is strict: a photographer's pictures are named by a
 layer that has never seen any picture of that photographer, so no race and no camera is known to it.
+
+Every photo is also used in damaged copies (vision/damage.py). Without them the camera named 93% of
+the teams in clear photos, but only 15% once the same cars looked like those in a video.
 """
 import base64
 import io
@@ -21,6 +24,7 @@ from PIL import Image, ImageOps
 from sklearn.linear_model import LogisticRegression
 
 from race.data import DATA, fetch
+from vision.damage import TESTS, by_chance, damaged
 from vision.detect import FILES, Detector, Features, crop, network
 from vision.photos import CARS_2026
 
@@ -34,6 +38,7 @@ DRIVERS = {  # Wikimedia's names -> the names in the results
     "Alexander Albon": "albon", "Carlos Sainz, Jr.": "sainz", "Nico Hülkenberg": "hulkenberg", "Gabriel Bortoleto": "bortoleto",
     "Esteban Ocon": "ocon", "Oliver Bearman": "bearman", "Sergio Pérez": "perez", "Valtteri Bottas": "bottas",
 }
+COPIES = 8  # damaged copies of each picture
 HOLD = 0.1  # how strongly the layer is held back from fitting single pictures
 
 
@@ -51,17 +56,22 @@ def main_car(picture: Image.Image, detector) -> list | None:
     return boxes[best].tolist() if area[best] > 0.01 and scores[best] > 0.3 else None
 
 
-def describe(pictures: list) -> list:
-    """[(description, description of the mirrored crop, box) or None] for each picture."""
+def describe(jobs: list) -> list:
+    """For each (name, picture): None without a car, otherwise its box and the network's descriptions
+    of the clear car, of the car damaged as in each of the TESTS and of the damaged copies to learn
+    from. Each of them comes as it is and mirrored."""
     detector, features, out = Detector(threads=1), Features(threads=1), []
-    for picture in pictures:
+    for name, picture in jobs:
         picture = ImageOps.exif_transpose(Image.open(picture)).convert("RGB")
         box = main_car(picture, detector)
         if box is None:
             out.append(None)
             continue
-        small = crop(picture, box)
-        out.append((*features([small, small[:, ::-1]]), box))
+        rng = np.random.default_rng(list(name.encode()))                  # the same damage in every run
+        cars = [crop(picture, box), *(damaged(picture, box, rng, **how) for how in TESTS.values()),
+                *(damaged(picture, box, rng, **by_chance(rng)) for _ in range(COPIES))]
+        both = np.array([features([car, car[:, ::-1]]) for car in cars])
+        out.append({"box": box, "clear": both[0], "tests": both[1:1 + len(TESTS)], "copies": both[1 + len(TESTS):]})
     return out
 
 
@@ -91,7 +101,7 @@ def all_descriptions() -> tuple:
     """Each picture is described once and then kept in data/descriptions.pkl."""
     photos = json.loads((DATA / "photos" / "photos.json").read_text())
     photos = corrected([p for p in photos if (DATA / "photos" / p["name"]).exists()])
-    path = DATA / "descriptions.pkl"
+    path = DATA / "descriptions_damaged.pkl"
     known = pickle.loads(path.read_bytes()) if path.exists() else {}
     jobs = {p["name"]: DATA / "photos" / p["name"] for p in photos if p["name"] not in known}
     if "street 0" not in known:
@@ -100,7 +110,7 @@ def all_descriptions() -> tuple:
     if names:  # downloaded here once, not by four processes at the same time
         network("detector"), network("features")
     with ProcessPoolExecutor(4) as pool:
-        for i, part in enumerate(pool.map(describe, [[jobs[n] for n in names[k::4]] for k in range(4)])):
+        for i, part in enumerate(pool.map(describe, [[(n, jobs[n]) for n in names[k::4]] for k in range(4)])):
             known |= zip(names[i::4], part)
     path.write_bytes(pickle.dumps(known))
     return photos, [known[p["name"]] for p in photos], [f for n, f in known.items() if n.startswith("street") and f]
@@ -110,21 +120,26 @@ def layer(x, y):
     return LogisticRegression(alpha=HOLD, max_iter=3000, class_weight="balanced").fit(x, y)
 
 
-def cross_check(x, mirrored, y, group) -> np.ndarray:
-    """Chances for every picture from a layer that saw no picture of the same photographer.
-    Small photographers are put together, so that there are at most ten rounds."""
-    count = Counter(group)
-    large = [g for g, _ in count.most_common(9)]
-    fold = np.array([large.index(g) if g in large else 9 for g in group])
-    names = np.unique(y)
-    out = np.full((len(y), len(names)), np.nan)
+def rounds(group) -> np.ndarray:
+    """Which of ten test rounds each picture belongs to. A photographer is never split, and small
+    ones share the last round. Pictures without a photographer (streets) are spread over all rounds."""
+    large = [g for g, _ in Counter(g for g in group if g).most_common(9)]
+    return np.array([large.index(g) if g in large else 9 if g else i % 10 for i, g in enumerate(group)])
+
+
+def cross_check(learn, test, y, group) -> np.ndarray:
+    """Chances for every picture from a layer that saw no picture of the same photographer. learn
+    and test hold several versions of each picture: (pictures, versions, numbers)."""
+    fold, names = rounds(group), np.unique(y)
+    out = np.zeros((*test.shape[:2], len(names)))
     for f in np.unique(fold):
         train = fold != f
         if len(np.unique(y[train])) < 2:
             continue
-        model = layer(np.concatenate([x[train], mirrored[train]]), np.tile(y[train], 2))
-        out[np.ix_(fold == f, np.searchsorted(names, model.classes_))] = model.predict_proba(x[fold == f])
-    return np.nan_to_num(out)
+        model = layer(np.concatenate(learn[train]), np.repeat(y[train], learn.shape[1]))
+        for k in range(test.shape[1]):
+            out[np.ix_(fold == f, [k], np.searchsorted(names, model.classes_))] = model.predict_proba(test[fold == f, k])[:, None]
+    return out
 
 
 def export(model) -> dict:
@@ -137,19 +152,26 @@ def export(model) -> dict:
 def main():
     photos, found, street = all_descriptions()
     seen = [(p, f) for p, f in zip(photos, found) if f]
-    x = np.array([f[0] for _, f in seen] + [f[0] for f in street])
-    mirrored = np.array([f[1] for _, f in seen] + [f[1] for f in street])
+    cars, rows = np.arange(len(seen) + len(street)) < len(seen), [f for _, f in seen] + street
+    clear = np.array([f["clear"] for f in rows])                          # (pictures, as it is and mirrored, numbers)
+    learn = np.array([np.concatenate([f["clear"], *f["copies"]]) for f in rows])
+    test = np.array([np.concatenate([f["clear"][:1], f["tests"][:, 0]]) for f in rows])
     team = np.array([p["team"] for p, _ in seen] + ["other"] * len(street))
     driver = np.array([DRIVERS.get(p["driver"], "") for p, _ in seen] + [""] * len(street))
-    group = np.array([plain(p["author"]) for p, _ in seen] + [f"street {i % 9}" for i in range(len(street))])
+    group = np.array([plain(p["author"]) for p, _ in seen] + [""] * len(street))
 
-    names, chance = np.unique(team), cross_check(x, mirrored, team, group)
-    guess, cars = names[chance.argmax(1)], team != "other"
+    names = np.unique(team)
+    guesses, before = (names[cross_check(x, test, team, group).argmax(2)] for x in (learn, clear))
+    guess = guesses[:, 0]
     wrong = Counter((t, g) for t, g in zip(team, guess) if t != g)
+    right = lambda g: float((g == team)[cars].mean())
     out = {"photos": len(photos), "car_found": len(seen), "photographers": len({plain(p["author"]) for p, _ in seen}),
-           "team_right": float((guess == team)[cars].mean()), "street_called_racing": float((guess != "other")[~cars].mean()),
+           "team_right": right(guess), "street_called_racing": float((guess != "other")[~cars].mean()),
            "per_team": {t: {"photos": int((team == t).sum()), "right": float((guess == team)[team == t].mean())} for t in names},
-           "mix_ups": [[*k, n] for k, n in wrong.most_common(12)], "drivers": {}}
+           "mix_ups": [[*k, n] for k, n in wrong.most_common(12)],
+           "damaged": {how: {"right": right(guesses[:, k]), "learned_from_clear_photos_only": right(before[:, k]),
+                             "street_called_racing": float((guesses[:, k] != "other")[~cars].mean())} for k, how in enumerate(TESTS, 1)},
+           "clear_photos_only": right(before[:, 0]), "drivers": {}}
 
     heads = {}
     for t in CARS_2026:
@@ -157,19 +179,19 @@ def main():
         if len(np.unique(driver[here])) < 2 or min(Counter(driver[here]).values()) < 3:
             continue
         # A mirrored car has a mirrored number, so mirrored pictures are left out here.
-        c = cross_check(x[here], x[here], driver[here], group[here])
-        right = np.unique(driver[here])[c.argmax(1)] == driver[here]
-        out["drivers"][t] = {"photos": int(here.sum()), "right": float(right.mean()), "most_common": max(Counter(driver[here]).values()) / int(here.sum())}
+        x = clear[here][:, :1]
+        named = np.unique(driver[here])[cross_check(x, x, driver[here], group[here])[:, 0].argmax(1)] == driver[here]
+        out["drivers"][t] = {"photos": int(here.sum()), "right": float(named.mean()), "most_common": max(Counter(driver[here]).values()) / int(here.sum())}
         # With fewer photos a good result can be luck. Without a layer, the page calls both equally likely.
         if here.sum() >= 20 and out["drivers"][t]["right"] > out["drivers"][t]["most_common"] + 0.1:
-            heads[t] = export(layer(x[here], driver[here]))
+            heads[t] = export(layer(x[:, 0], driver[here]))
     total = sum(d["photos"] for d in out["drivers"].values()) or 1
     out["driver_right"] = sum(d["right"] * d["photos"] for d in out["drivers"].values()) / total
 
     # The browser uses the same files. The 16-bit versions would be smaller, but they give wrong
     # numbers on Apple's graphics chips, without any error (checked in Chromium on a Mac).
     camera = {"detector": FILES["detector"], "features": FILES["features"],
-              "heads": {"team": export(layer(np.concatenate([x, mirrored]), np.tile(team, 2))), "drivers": heads}}
+              "heads": {"team": export(layer(np.concatenate(learn), np.repeat(team, learn.shape[1]))), "drivers": heads}}
     (ROOT / "web" / "models").mkdir(exist_ok=True)
     (ROOT / "web" / "models" / "camera.json").write_text(json.dumps(camera))
     (ROOT / "results" / "camera.json").write_text(json.dumps(out, indent=1))

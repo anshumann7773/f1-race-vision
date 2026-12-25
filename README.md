@@ -100,11 +100,14 @@ Four seasons are few, and they differ. In 2025 the model saw the champion long b
 
 | Camera, 122 photos of 2026 cars | Result |
 |---|---:|
-| Right team, by a photographer it never saw | 93% |
-| Everyday pictures of cars taken for a racing car | 0% of 167 |
+| Right team, by a photographer it never saw | 96% |
+| The same photos made small, blurred, dark and compressed, like in a video | 75% |
+| Everyday pictures of cars taken for a racing car | 2 of 167 |
 | Driver named by the car number, 84 photos | 15 right, 0 wrong, 69 not readable |
 
-There are only 8 to 13 photos per team, so take the 93% as a first estimate. Small cars in the background are harder: where the page is less than half sure, it puts a question mark behind the name. It does not recognise drivers by their looks: with so few photos it only guessed. The car number helps when it is large enough to read. Otherwise the page shows both drivers of the team.
+There are only 8 to 13 photos per team, so take the 96% as a first estimate. Small cars in the background are harder: where the page is less than half sure, it puts a question mark behind the name. It does not recognise drivers by their looks: with so few photos it only guessed. The car number helps when it is large enough to read. Otherwise the page shows both drivers of the team.
+
+In a video, cars are small and smeared by their speed. A camera that had learned only from clear photos got 93% of those right, but only 15% of the damaged copies. So it now also learns from eight damaged copies of each photo ([vision/damage.py](vision/damage.py)). The price: of the everyday cars, damaged in the same way, it takes 4% for a racing car, and 15% when they are only 35 pixels wide.
 
 For the winner alone, the simulator before the start is about as good as chances by starting place (1.32 against 1.34, a difference that could be luck). Nobody can test what would have happened with another strategy, so read those results as the model's opinion.
 
@@ -149,14 +152,14 @@ python tools/build_season.py        # all results, for rewriting the season
 python tools/build_circuits.py      # what sets the circuits apart
 python tools/build_calls.py         # what every real strategy was worth, about 20 minutes
 python -m vision.photos             # free photos from Wikimedia Commons, slow because downloads are limited
-python -m vision.learn              # teaches the camera the teams, about two minutes
+python -m vision.learn              # teaches the camera the teams, about ten minutes
 python -m vision.watch race.mp4     # the camera without the browser
 ```
 
 ## Limits
 
 - The simulated races are always dry.
-- The camera has not been tested on a real race video yet, only on photos and on a film made from them.
+- The camera has not been tested on a real race video yet, only on photos, on damaged copies of them and on a film made from them.
 - In the live race your car never breaks down. The other cars can.
 - Every new season changes the cars. The model needs a few races to notice.
 - Team orders, damage and penalties are not modelled.
