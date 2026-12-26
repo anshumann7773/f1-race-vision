@@ -1,4 +1,5 @@
 """Adds the races that are newer than the downloaded results file, from the Jolpica service."""
+
 import json
 import time
 from urllib.request import Request, urlopen
@@ -17,14 +18,25 @@ def ask(path: str, offset: int = 0) -> list:
 
 
 def race_rows(race: dict) -> list:
-    return [{
-        "season": int(race["season"]), "round": int(race["round"]), "race": race["raceName"],
-        "date": race["date"], "circuit": race["Circuit"]["circuitId"], "driver": r["Driver"]["driverId"],
-        "code": r["Driver"].get("code"), "team": SUCCESSOR.get(*[r["Constructor"]["constructorId"]] * 2),
-        "grid": int(r["grid"]) or len(race["Results"]), "finish": int(r["position"]), "laps": int(r["laps"]),
-        "points": float(r["points"]), "retired": not reached_the_flag(r["status"]),
-        "started": r["status"] != "Did not start",
-    } for r in race["Results"]]
+    return [
+        {
+            "season": int(race["season"]),
+            "round": int(race["round"]),
+            "race": race["raceName"],
+            "date": race["date"],
+            "circuit": race["Circuit"]["circuitId"],
+            "driver": r["Driver"]["driverId"],
+            "code": r["Driver"].get("code"),
+            "team": SUCCESSOR.get(*[r["Constructor"]["constructorId"]] * 2),
+            "grid": int(r["grid"]) or len(race["Results"]),
+            "finish": int(r["position"]),
+            "laps": int(r["laps"]),
+            "points": float(r["points"]),
+            "retired": not reached_the_flag(r["status"]),
+            "started": r["status"] != "Did not start",
+        }
+        for r in race["Results"]
+    ]
 
 
 def add_newest(results: pd.DataFrame) -> pd.DataFrame:

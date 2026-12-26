@@ -1,7 +1,8 @@
 """Writes web/data/undercut.json: every undercut since 2023, the model and how well it did.
 
-    python tools/build_undercut.py     after evaluate_undercut.py
+python tools/build_undercut.py     after evaluate_undercut.py
 """
+
 import json
 import sys
 from pathlib import Path
@@ -31,12 +32,25 @@ if __name__ == "__main__":
     people = sorted(set(d.behind) | set(d.ahead))
     races = results.drop_duplicates("race_id").set_index("race_id")
     out = {
-        "weights": test["weights"], "even": [r["seconds"] for r in test["even_chance_from"]],
+        "weights": test["weights"],
+        "even": [r["seconds"] for r in test["even_chance_from"]],
         "test": {k: test[k] for k in ("tested", "tested_races", "model", "gap_only", "always")},
         "drivers": [names.get(code[p], p.split("_")[-1].title()) for p in people],
-        "races": {int(r): [races.race[r].replace(" Grand Prix", ""), races.circuit[r]] for r in sorted(d.race_id.unique())},
-        "duels": [[int(r.race_id), people.index(r.behind), people.index(r.ahead), int(r.lap), round(r.gap, 1), int(r.wait), round(r.after, 1)]
-                  for r in d.itertuples()],
+        "races": {
+            int(r): [races.race[r].replace(" Grand Prix", ""), races.circuit[r]] for r in sorted(d.race_id.unique())
+        },
+        "duels": [
+            [
+                int(r.race_id),
+                people.index(r.behind),
+                people.index(r.ahead),
+                int(r.lap),
+                round(r.gap, 1),
+                int(r.wait),
+                round(r.after, 1),
+            ]
+            for r in d.itertuples()
+        ],
     }
     (OUT / "undercut.json").write_text(json.dumps(out, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     print(len(d), "duels,", (OUT / "undercut.json").stat().st_size // 1000, "KB")

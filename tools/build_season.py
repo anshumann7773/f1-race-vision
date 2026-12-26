@@ -1,7 +1,8 @@
 """Writes every result of the seasons on the website into web/data/season.json, for "Rewrite the season".
 
-    python tools/build_season.py       after tools/build_title.py
+python tools/build_season.py       after tools/build_title.py
 """
+
 import json
 import sys
 from pathlib import Path
@@ -20,8 +21,14 @@ def season_of(results, sprints, known: list) -> dict:
         race = race[race.driver.isin(index)].sort_values("finish")
         classified = ~race.retired | (race.points > 0)
         sprint = sprints[race_id] if race_id in sprints.index.get_level_values(0) else {}
-        races.append({"race": int(race_id), "in": [index[d] for d in race.driver[classified]], "out": [index[d] for d in race.driver[~classified]],
-                      "sprint": {str(index[d]): int(p) for d, p in dict(sprint).items() if p and d in index}})
+        races.append(
+            {
+                "race": int(race_id),
+                "in": [index[d] for d in race.driver[classified]],
+                "out": [index[d] for d in race.driver[~classified]],
+                "sprint": {str(index[d]): int(p) for d, p in dict(sprint).items() if p and d in index},
+            }
+        )
     return {"races": races}
 
 

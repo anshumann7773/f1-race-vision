@@ -19,12 +19,14 @@ for (let v = 0; v < 350; v += 5) assert(gearOf(v).rpm >= 6200 && gearOf(v).rpm <
 
 // The air: undisturbed far in front, slowed in the wake, pressed together at the nose, mirrored on the left.
 for (const mode of ["corner", "straight"]) {
-  const bytes = gunzipSync(readFileSync(new URL(`../web/data/air_${mode}.bin`, import.meta.url))), air = new Air(new Int8Array(bytes));
+  const bytes = gunzipSync(readFileSync(new URL(`../web/data/air_${mode}.bin`, import.meta.url))),
+    air = new Air(new Int8Array(bytes));
   const at = (...p) => [...air.at(...p)];
   assert(Math.abs(at(3.7, 1.4, 1.2)[0] + 1) < 0.12);
   assert(at(-3.2, 0.5, 0.1)[0] > -0.8);
   assert(at(3.0, 0.25, 0)[3] > 0.3);
-  const right = at(1, 0.6, 0.9), left = at(1, 0.6, -0.9);
+  const right = at(1, 0.6, 0.9),
+    left = at(1, 0.6, -0.9);
   assert(Math.abs(right[2] + left[2]) < 1e-6 && right[0] === left[0]);
-  if (mode === "corner") assert(at(-2.7, 1.0, 0.2)[1] > 0.05);              // the rear wing throws the air upwards
+  if (mode === "corner") assert(at(-2.7, 1.0, 0.2)[1] > 0.05); // the rear wing throws the air upwards
 }

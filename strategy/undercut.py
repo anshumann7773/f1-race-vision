@@ -3,6 +3,7 @@ is still out on old ones.
 
 Finds every such duel since 2023 and learns how likely the car behind is to come out ahead.
 """
+
 import numpy as np
 import pandas as pd
 
@@ -23,8 +24,10 @@ def duels(laps: pd.DataFrame) -> pd.DataFrame:
     for race_id, race in laps.groupby("race_id"):
         facts = race.iloc[0]
         total = race.lap.max()
-        end, stop, age, tyre, neutral, wet = (race.pivot(index="lap", columns="driver", values=v) for v in
-                                               ("end", "pits", "age", "compound", "neutral", "wet"))
+        end, stop, age, tyre, neutral, wet = (
+            race.pivot(index="lap", columns="driver", values=v)
+            for v in ("end", "pits", "age", "compound", "neutral", "wet")
+        )
         stop = stop.fillna(False).astype(bool)
         # Slow laps under yellow flags count for everybody: they change what a stop costs.
         calm = ~((neutral.fillna("") != "") | wet.fillna(False).astype(bool)).any(axis=1)
@@ -42,7 +45,7 @@ def duels(laps: pd.DataFrame) -> pd.DataFrame:
                 if gap > NEAR or not len(later) or later[0] == lap or later[0] - lap > WAIT:
                     continue
                 done = later[0] + 1
-                if done > total or not calm.loc[lap - 1:done].all() or stop.loc[lap + 1:done, behind].any():
+                if done > total or not calm.loc[lap - 1 : done].all() or stop.loc[lap + 1 : done, behind].any():
                     continue
                 if end.loc[done, [behind, ahead]].isna().any():
                     continue
@@ -50,11 +53,28 @@ def duels(laps: pd.DataFrame) -> pd.DataFrame:
                 if not all(k in DRY for k in kinds):
                     continue
                 after = end.loc[done, ahead] - end.loc[done, behind]
-                out.append(dict(race_id=race_id, season=facts.season, circuit=facts.circuit, lap=lap, total=total,
-                                behind=behind, ahead=ahead, place=place, gap=gap, wait=later[0] - lap,
-                                age_behind=age.loc[lap, behind], age_ahead=age.loc[lap, ahead], old_behind=kinds[0],
-                                old_ahead=kinds[1], new_behind=kinds[2], new_ahead=kinds[3],
-                                after=after, won=after > 0))
+                out.append(
+                    dict(
+                        race_id=race_id,
+                        season=facts.season,
+                        circuit=facts.circuit,
+                        lap=lap,
+                        total=total,
+                        behind=behind,
+                        ahead=ahead,
+                        place=place,
+                        gap=gap,
+                        wait=later[0] - lap,
+                        age_behind=age.loc[lap, behind],
+                        age_ahead=age.loc[lap, ahead],
+                        old_behind=kinds[0],
+                        old_ahead=kinds[1],
+                        new_behind=kinds[2],
+                        new_ahead=kinds[3],
+                        after=after,
+                        won=after > 0,
+                    )
+                )
     return pd.DataFrame(out)
 
 

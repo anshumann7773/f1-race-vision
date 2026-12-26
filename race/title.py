@@ -4,6 +4,7 @@ The rest of the season is raced thousands of times. Nobody knows the starting gr
 yet, so the ranking model behind it uses only the form of drivers and teams. Form also changes
 during a season: every driver and every team gets a random change that grows race by race.
 """
+
 import json
 
 import numpy as np
@@ -13,13 +14,23 @@ from .data import DATA
 from .newest import ask
 from .ranking import RankingModel
 
-FORM = ["driver_form", "team_form", "team_best_grid", "win_rate", "mate_gap", "driver_finishes", "team_finishes",
-        "experience", "driver_qualifying", "team_qualifying"]
+FORM = [
+    "driver_form",
+    "team_form",
+    "team_best_grid",
+    "win_rate",
+    "mate_gap",
+    "driver_finishes",
+    "team_finishes",
+    "experience",
+    "driver_qualifying",
+    "team_qualifying",
+]
 POINTS = np.array([25, 18, 15, 12, 10, 8, 6, 4, 2, 1])
-SPRINT = {2021: np.array([3, 2, 1])}                                  # since 2022 eight drivers score
+SPRINT = {2021: np.array([3, 2, 1])}  # since 2022 eight drivers score
 SPRINT_NOW = np.array([8, 7, 6, 5, 4, 3, 2, 1])
 FIRST_SPRINT = 2021
-DRIFT = 0.1                                                           # chosen on the seasons 2010 to 2022
+DRIFT = 0.1  # chosen on the seasons 2010 to 2022
 
 
 def sprint_points(last: int) -> pd.Series:
@@ -33,8 +44,15 @@ def sprint_points(last: int) -> pd.Series:
         rows = [r for r in rows if r["race_id"] // 100 != season]
         for offset in range(0, 300, 100):
             races = ask(f"{season}/sprint", offset=offset)
-            rows += [{"race_id": season * 100 + int(race["round"]), "driver": r["Driver"]["driverId"], "points": float(r["points"])}
-                     for race in races for r in race["SprintResults"]]
+            rows += [
+                {
+                    "race_id": season * 100 + int(race["round"]),
+                    "driver": r["Driver"]["driverId"],
+                    "points": float(r["points"]),
+                }
+                for race in races
+                for r in race["SprintResults"]
+            ]
             if not races:
                 break
     path.write_text(json.dumps(rows))
@@ -48,9 +66,9 @@ def finish_season(strength, team, now, races: int, sprints: int, sprint_table, d
     teams, member = np.unique(team, return_inverse=True)
     form = np.tile(np.asarray(strength, float), (runs, 1))
     prize, small = np.zeros(n), np.zeros(n)
-    prize[:min(10, n)] = POINTS[:n]
-    prize[0] += 1e-3                                                  # with equal points, more wins count
-    small[:len(sprint_table)] = sprint_table[:n]
+    prize[: min(10, n)] = POINTS[:n]
+    prize[0] += 1e-3  # with equal points, more wins count
+    small[: len(sprint_table)] = sprint_table[:n]
     row = np.arange(runs)[:, None]
     for k in range(races):
         form += drift * (rng.normal(size=(runs, n)) + rng.normal(size=(runs, len(teams)))[:, member]) / np.sqrt(2)
@@ -64,7 +82,9 @@ def season_chances(table: pd.DataFrame, season: int, sprints: pd.Series, **optio
     """table comes from features.build. Returns [{after, race_id, points, chance}], from before the first race to the last."""
     past = table[(table.season < season) & (table.season >= 2008)]
     ids = np.unique(past.race_id)
-    model = RankingModel(places=10, ridge=20).fit(past.race_id.values, past[FORM], past.finish.values, 0.5 ** ((season - ids // 100) / 4))
+    model = RankingModel(places=10, ridge=20).fit(
+        past.race_id.values, past[FORM], past.finish.values, 0.5 ** ((season - ids // 100) / 4)
+    )
     table = table[table.season == season]
     races = np.unique(table.race_id)
     people = table.sort_values("race_id").drop_duplicates("driver", keep="last").set_index("driver")
@@ -81,11 +101,28 @@ def season_chances(table: pd.DataFrame, season: int, sprints: pd.Series, **optio
             next_race = table[table.race_id == races[k]].set_index("driver")
             strength = pd.Series(model.strength(next_race[FORM]), next_race.index)
             here = strength.index
-            chance = pd.Series(finish_season(strength.values, next_race.team.values, (points + 1e-3 * wins)[here], len(races) - k,
-                                             sum(with_sprint[k:]), SPRINT.get(season, SPRINT_NOW), seed=season * 100 + k, **options), here)
+            chance = pd.Series(
+                finish_season(
+                    strength.values,
+                    next_race.team.values,
+                    (points + 1e-3 * wins)[here],
+                    len(races) - k,
+                    sum(with_sprint[k:]),
+                    SPRINT.get(season, SPRINT_NOW),
+                    seed=season * 100 + k,
+                    **options,
+                ),
+                here,
+            )
         else:
             chance = pd.Series(0.0, points.index)
             chance[(points + 1e-3 * wins).idxmax()] = 1.0
-        out.append({"after": k, "race_id": int(races[k - 1]) if k else None, "points": points.to_dict(),
-                    "chance": chance.reindex(points.index).fillna(0).to_dict()})
+        out.append(
+            {
+                "after": k,
+                "race_id": int(races[k - 1]) if k else None,
+                "points": points.to_dict(),
+                "chance": chance.reindex(points.index).fillna(0).to_dict(),
+            }
+        )
     return out

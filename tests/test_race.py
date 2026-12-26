@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from race.features import NAMES, build
-from race.live import describe, GAPS
+from race.live import GAPS, describe
 from race.practice import weekend_pace
 from race.ranking import RankingModel, top_chance, win_chance
 from race.score import measure
@@ -15,9 +15,20 @@ def season(races=12, seed=0):
     for race in range(1, races + 1):
         grid = np.argsort(np.argsort(np.arange(8) + rng.normal(0, 1.5, 8))) + 1
         finish = np.argsort(np.argsort(np.arange(8) + rng.normal(0, 2, 8))) + 1
-        rows += [dict(season=2020, race_id=202000 + race, circuit=f"c{race % 4}", driver=f"d{i}",
-                      team=f"t{i // 2}", grid=grid[i], finish=finish[i], retired=False, started=True)
-                 for i in range(8)]
+        rows += [
+            dict(
+                season=2020,
+                race_id=202000 + race,
+                circuit=f"c{race % 4}",
+                driver=f"d{i}",
+                team=f"t{i // 2}",
+                grid=grid[i],
+                finish=finish[i],
+                retired=False,
+                started=True,
+            )
+            for i in range(8)
+        ]
     return pd.DataFrame(rows)
 
 
@@ -43,11 +54,14 @@ def test_ranking_model_finds_the_known_weights():
 def test_slope_of_the_loss_is_right():
     """The fit has to be a minimum: small steps in any direction make the winner less likely."""
     races = build(season(30))
-    model = RankingModel(places=1, ridge=0).fit(races.race_id.values, races[["grid_score", "driver_form"]], races.finish.values)
+    model = RankingModel(places=1, ridge=0).fit(
+        races.race_id.values, races[["grid_score", "driver_form"]], races.finish.values
+    )
 
     def loss():
         chance = win_chance(model.strength(races[["grid_score", "driver_form"]]), races.race_id.values)
         return -np.log(chance[races.finish == 1]).sum()
+
     best = loss()
     for i in range(2):
         for step in (-0.05, 0.05):
@@ -72,18 +86,25 @@ def test_measure_on_a_case_worked_out_by_hand():
     result = measure([0.5, 0.5, 0.25, 0.75], [1, 0, 1, 0], [1, 1, 2, 2])
     assert result["log_loss"] == pytest.approx((np.log(2) + np.log(4)) / 2)
     assert result["favourite_won"] == 0.5
-    assert result["brier"] == pytest.approx((0.5 + 2 * 0.75 ** 2) / 2)
+    assert result["brier"] == pytest.approx((0.5 + 2 * 0.75**2) / 2)
 
 
 def test_live_facts_have_one_column_per_fact_and_phase():
-    facts = describe(np.array([.5, .1]), np.array([1, 2]), np.array([0, 3.0]), np.array([10, 10]), np.array([50, 50]), GAPS)
+    facts = describe(
+        np.array([0.5, 0.1]), np.array([1, 2]), np.array([0, 3.0]), np.array([10, 10]), np.array([50, 50]), GAPS
+    )
     assert facts.shape == (2, 15) and np.isfinite(facts).all()
 
 
 def test_practice_pace_sees_through_tyres():
     """Car 1 is the fastest, but drives only on the slowest tyre."""
     rng, rows = np.random.default_rng(1), []
-    for number, slower, tyres in ((1, 0.0, ["HARD"]), (2, 0.4, ["HARD", "SOFT"]), (3, 0.8, ["HARD", "SOFT"]), (4, 1.2, ["SOFT"])):
+    for number, slower, tyres in (
+        (1, 0.0, ["HARD"]),
+        (2, 0.4, ["HARD", "SOFT"]),
+        (3, 0.8, ["HARD", "SOFT"]),
+        (4, 1.2, ["SOFT"]),
+    ):
         for tyre in tyres:
             for age in range(30):
                 seconds = 90 * (1 + (slower + 1.5 * (tyre == "HARD") + 0.02 * age + rng.normal(0, 0.1)) / 100)
@@ -95,5 +116,6 @@ def test_practice_pace_sees_through_tyres():
 
 def test_lapped_cars_have_not_retired():
     from race.data import reached_the_flag
+
     assert all(map(reached_the_flag, ["Finished", "Lapped", "+1 Lap", "+6 Laps"]))
     assert not any(map(reached_the_flag, ["Engine", "Retired", "Disqualified", "Did not start", "Collision damage"]))

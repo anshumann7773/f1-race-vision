@@ -4,6 +4,7 @@ Both networks are used as they are, without training. D-FINE was trained on ever
 takes a Formula 1 car for a car in some pictures and for a motorcycle in others (open wheels), so
 the two classes count as one here.
 """
+
 from urllib.request import urlretrieve
 
 import numpy as np
@@ -18,8 +19,8 @@ FILES = {  # pinned to one version, so that the results stay the same
     "features": f"{HUB}/siglip2-base-patch32-256-ONNX/resolve/7efccb86b5b6601bfe9e14326e1c11b40b68d44c/onnx/vision_model_q4.onnx",
 }
 CAR, MOTORCYCLE = 2, 3
-SIDE = 640          # the detector sees the picture as a square of this size
-CROP = 256          # and the other network the cut-out car
+SIDE = 640  # the detector sees the picture as a square of this size
+CROP = 256  # and the other network the cut-out car
 
 
 def network(name: str, threads: int = 0):
@@ -30,7 +31,9 @@ def network(name: str, threads: int = 0):
         part = path.with_suffix(".part")
         urlretrieve(FILES[name], part)
         part.rename(path)
-    fast = [p for p in ("CUDAExecutionProvider", "CoreMLExecutionProvider") if p in onnxruntime.get_available_providers()]
+    fast = [
+        p for p in ("CUDAExecutionProvider", "CoreMLExecutionProvider") if p in onnxruntime.get_available_providers()
+    ]
     options = onnxruntime.SessionOptions()
     options.intra_op_num_threads = threads
     return onnxruntime.InferenceSession(str(path), options, providers=[*fast, "CPUExecutionProvider"])
@@ -43,7 +46,9 @@ def separate(boxes: np.ndarray, scores: np.ndarray, same: float = 0.6, inside: f
     for i in np.argsort(-scores):
         low, high = np.maximum(boxes[i, :2], boxes[keep, :2]), np.minimum(boxes[i, 2:], boxes[keep, 2:])
         shared = np.clip(high - low, 0, None).prod(1)
-        alone = (shared / (area[i] + area[keep] - shared) <= same) & (shared / np.minimum(area[i], area[keep]) <= inside)
+        alone = (shared / (area[i] + area[keep] - shared) <= same) & (
+            shared / np.minimum(area[i], area[keep]) <= inside
+        )
         if alone.all():
             keep.append(int(i))
     return keep

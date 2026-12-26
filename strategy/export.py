@@ -1,4 +1,5 @@
 """Puts everything the simulator needs for one race into one dictionary, learned from earlier races."""
+
 import json
 import subprocess
 from pathlib import Path
@@ -30,7 +31,9 @@ class Knowledge:
 
     def _fit_pace(self, ridge: float = 20.0):
         """Predicts a driver's race pace from what is known before the race."""
-        t = self.before.set_index(["race_id", "driver"])[NAMES + ["strength"]].join(self.pace.rename("pace"), how="inner")
+        t = self.before.set_index(["race_id", "driver"])[NAMES + ["strength"]].join(
+            self.pace.rename("pace"), how="inner"
+        )
         x = t.drop(columns="pace").values
         self.mean, self.scale = x.mean(0), x.std(0) + 1e-9
         x = (x - self.mean) / self.scale
@@ -39,7 +42,9 @@ class Knowledge:
         self.w = np.linalg.solve(x.T @ x + ridge * np.eye(x.shape[1]), x.T @ (y - self.level))
         error = y - self.level - x @ self.w
         self.form = float(1.4826 * np.median(np.abs(error)))  # how much a day can differ
-        self.retire = float((self.before.retired & self.before.started)[self.before.season >= self.laps.season.min()].mean())
+        self.retire = float(
+            (self.before.retired & self.before.started)[self.before.season >= self.laps.season.min()].mean()
+        )
 
     def race(self, race_id: int, total: int, base: float) -> dict:
         now = self.before[self.before.race_id == race_id].sort_values("grid", kind="stable")
@@ -47,24 +52,44 @@ class Knowledge:
         pace = self.level + (now[NAMES + ["strength"]].values - self.mean) / self.scale @ self.w
         p = self.passing
         return {
-            "id": int(race_id), "name": now.race.iloc[0], "circuit": circuit, "total": int(total), "base": round(float(base), 3),
-            "form": round(self.form, 3), "noise": round(self.tyres.noise, 3),
-            "tyres": self.tyres.curves(circuit=circuit, season=season), "pit": events.pit_loss(self.laps, circuit),
-            "passing": {"base": float(p["base"] + p["circuit"].get(circuit, 0) + p["season"].get(season, 0)),
-                        "faster": float(p["faster"]), "gap": float(p["gap"])},
-            "neutral": events.safety_cars(self.laps, circuit), "start": events.first_tyre(self.laps, circuit),
+            "id": int(race_id),
+            "name": now.race.iloc[0],
+            "circuit": circuit,
+            "total": int(total),
+            "base": round(float(base), 3),
+            "form": round(self.form, 3),
+            "noise": round(self.tyres.noise, 3),
+            "tyres": self.tyres.curves(circuit=circuit, season=season),
+            "pit": events.pit_loss(self.laps, circuit),
+            "passing": {
+                "base": float(p["base"] + p["circuit"].get(circuit, 0) + p["season"].get(season, 0)),
+                "faster": float(p["faster"]),
+                "gap": float(p["gap"]),
+            },
+            "neutral": events.safety_cars(self.laps, circuit),
+            "start": events.first_tyre(self.laps, circuit),
             "nets": {"pit": self.net.export(), "next": events.next_tyre(self.pits)},
             "expect": now.win.round(4).tolist(),
-            "drivers": [{"name": r.driver, "code": r.code, "team": r.team, "grid": i + 1, "pace": round(float(v), 3),
-                         "retire": round(0.5 * self.retire + 0.5 * (2 - r.driver_finishes - r.team_finishes) / 2, 4)}
-                        for i, (r, v) in enumerate(zip(now.itertuples(), pace))],
+            "drivers": [
+                {
+                    "name": r.driver,
+                    "code": r.code,
+                    "team": r.team,
+                    "grid": i + 1,
+                    "pace": round(float(v), 3),
+                    "retire": round(0.5 * self.retire + 0.5 * (2 - r.driver_finishes - r.team_finishes) / 2, 4),
+                }
+                for i, (r, v) in enumerate(zip(now.itertuples(), pace))
+            ],
         }
 
 
 def anchored(race: dict) -> dict:
     """Adjusts the paces until the simulator agrees with the ranking model (anchor in web/sim.js)."""
     script = Path(__file__).parent.parent / "tools" / "anchor.mjs"
-    return json.loads(subprocess.run(["node", script], input=json.dumps(race), text=True, capture_output=True, check=True).stdout)
+    return json.loads(
+        subprocess.run(["node", script], input=json.dumps(race), text=True, capture_output=True, check=True).stdout
+    )
 
 
 def length_and_base(laps: pd.DataFrame, race_id: int):
@@ -99,7 +124,17 @@ def replay(know: Knowledge, race: dict, laps: pd.DataFrame, race_id: int, prior_
             used[r.driver] |= 1 << tyre
             stops[r.driver] += bool(r.pits)
             s, n = total[r.driver]
-            rows.append([index[r.driver], round(float(r.end - first), 2), tyre, int(r.age) if r.age == r.age else 0,
-                         stops[r.driver], used[r.driver], round(s / n, 3), int(r.pits)])
+            rows.append(
+                [
+                    index[r.driver],
+                    round(float(r.end - first), 2),
+                    tyre,
+                    int(r.age) if r.age == r.age else 0,
+                    stops[r.driver],
+                    used[r.driver],
+                    round(s / n, 3),
+                    int(r.pits),
+                ]
+            )
         out.append({"state": cars.neutral.mode().iloc[0], "cars": rows})
     return out

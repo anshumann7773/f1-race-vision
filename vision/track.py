@@ -4,6 +4,7 @@ The idea is ByteTrack's: match the sure detections first, then use the unsure on
 cars that are already known, for example while they are partly hidden. A Kalman filter predicts
 where each car will be in the next frame.
 """
+
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -59,8 +60,8 @@ class Track:
     id: int
     motion: Motion
     score: float
-    seen: int = 1            # frames in which the car was found
-    missed: int = 0          # frames since it was last found
+    seen: int = 1  # frames in which the car was found
+    missed: int = 0  # frames since it was last found
     votes: np.ndarray = field(default=None)  # log chances of each team, added up over the frames
 
     @property
@@ -115,8 +116,7 @@ class Tracker:
                 self.tracks.append(track)
                 found.append((track, int(index)))
         # A car seen only once or twice was probably a mistake, so it is forgotten at once.
-        self.tracks = [t for t in self.tracks
-                       if t.missed <= (self.forget_after if t.seen >= self.confirm_after else 0)]
+        self.tracks = [t for t in self.tracks if t.missed <= (self.forget_after if t.seen >= self.confirm_after else 0)]
         return [(t, i) for t, i in found if t.seen >= self.confirm_after]
 
     def _match(self, tracks, boxes):

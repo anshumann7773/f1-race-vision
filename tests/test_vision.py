@@ -22,7 +22,10 @@ def drive(tracker, starts, speeds, frames, hide=lambda car, frame: False, seed=0
     rng, seen = np.random.default_rng(seed), []
     for frame in range(frames):
         cars = [c for c in range(len(starts)) if not hide(c, frame)]
-        boxes = [[*(p := np.array(starts[c]) + frame * np.array(speeds[c]) + rng.normal(0, 1, 2)), *(p + [80, 30])] for c in cars]
+        boxes = [
+            [*(p := np.array(starts[c]) + frame * np.array(speeds[c]) + rng.normal(0, 1, 2)), *(p + [80, 30])]
+            for c in cars
+        ]
         ids = {cars[i]: t.id for t, i in tracker.update(boxes, [0.9] * len(boxes))}
         seen.append(ids)
     return seen
@@ -106,10 +109,20 @@ def test_the_browser_gives_the_same_answers():
     for k in range(70):
         cars = [c for c in range(7) if rng.random() > 0.1]
         corner = start[cars] + k * speed[cars] + rng.normal(0, 1.5, (len(cars), 2))
-        frames.append({"boxes": np.hstack([corner, corner + [90, 34]]).tolist(), "scores": rng.uniform(0.2, 1, len(cars)).tolist()})
+        frames.append(
+            {
+                "boxes": np.hstack([corner, corner + [90, 34]]).tolist(),
+                "scores": rng.uniform(0.2, 1, len(cars)).tolist(),
+            }
+        )
     drivers = {f"{team}{n}": team for team in "abc" for n in (1, 2)}
     pace = {d: 80 + rng.normal(0, 0.4) for d in drivers}
-    passings = sorted((3 * i + lap * pace[d] + rng.normal(0, 0.2), d) for lap in range(15) for i, d in enumerate(drivers) if rng.random() > 0.03)
+    passings = sorted(
+        (3 * i + lap * pace[d] + rng.normal(0, 0.2), d)
+        for lap in range(15)
+        for i, d in enumerate(drivers)
+        if rng.random() > 0.03
+    )
     passings = [(drivers[d], t, {d: 0.7, d[0] + "21"[int(d[1]) - 1]: 0.3}) for t, d in passings]
     line = [(500, -200), (520, 700)]
 
@@ -123,8 +136,18 @@ def test_the_browser_gives_the_same_answers():
     corner = rng.uniform(0, 200, (60, 2))
     boxes = np.hstack([corner, corner + rng.uniform(20, 120, (60, 2))])
     kept = separate(boxes, -np.arange(60.0))
-    text = json.dumps({"frames": frames, "line": line, "drivers": list(drivers.items()), "passings": passings, "boxes": boxes.tolist()})
-    js = json.loads(subprocess.run(["node", "tests/follow.mjs"], input=text, text=True, capture_output=True, check=True).stdout)
+    text = json.dumps(
+        {
+            "frames": frames,
+            "line": line,
+            "drivers": list(drivers.items()),
+            "passings": passings,
+            "boxes": boxes.tolist(),
+        }
+    )
+    js = json.loads(
+        subprocess.run(["node", "tests/follow.mjs"], input=text, text=True, capture_output=True, check=True).stdout
+    )
     assert 5 < len(kept) < 60 and js["kept"] == kept
     assert len(crossed) >= 5 and js["names"] == names
     assert [len(s) for s in js["seen"]] == [len(s) for s in seen]
@@ -145,14 +168,17 @@ def test_the_car_number_decides_between_team_mates():
 def test_every_file_of_the_website_gets_a_new_address():
     text = """import { a } from "./sim.js"; fetch(`data/${id}.json`); new Worker("worker.js"); import("https://cdn.example/x.js")"""
     new = stamp(text, "854a5fe")
-    assert new == """import { a } from "./sim.js?v=854a5fe"; fetch(`data/${id}.json?v=854a5fe`); new Worker("worker.js?v=854a5fe"); import("https://cdn.example/x.js")"""
+    assert (
+        new
+        == """import { a } from "./sim.js?v=854a5fe"; fetch(`data/${id}.json?v=854a5fe`); new Worker("worker.js?v=854a5fe"); import("https://cdn.example/x.js")"""
+    )
 
 
 def test_a_car_seen_by_a_video_camera():
     rng = np.random.default_rng(0)
     picture = Image.fromarray(rng.integers(0, 256, (300, 600, 3), np.uint8))
     flat = np.full((4, 50, 3), 90, np.uint8)
-    assert (smear(flat, 7) == flat).all()                                  # nothing to blur in one colour
+    assert (smear(flat, 7) == flat).all()  # nothing to blur in one colour
     line = np.zeros((1, 21, 3), np.uint8)
     line[0, 10] = 200
     assert (smear(line, 5)[0, :, 0] > 0).sum() == 5 and smear(line, 5).sum() == line.sum()
@@ -160,7 +186,7 @@ def test_a_car_seen_by_a_video_camera():
         first, again = (damaged(picture, (100, 50, 500, 250), np.random.default_rng(1), **how) for _ in range(2))
         assert first.shape == (CROP, CROP, 3) and (first == again).all()
     clear = damaged(picture, (100, 50, 500, 250), rng, 400)
-    assert np.abs(clear.astype(int) - crop(picture, (100, 50, 500, 250))).mean() < 3   # no damage, the same car
+    assert np.abs(clear.astype(int) - crop(picture, (100, 50, 500, 250))).mean() < 3  # no damage, the same car
 
 
 def test_a_photographer_is_never_split():

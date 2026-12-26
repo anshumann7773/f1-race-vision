@@ -3,6 +3,7 @@
 The free photos of the 2026 cars are sharp and large. In a video the same car is often small and
 smeared by its speed. The camera learns from both and is tested on both.
 """
+
 import io
 
 import numpy as np
@@ -31,14 +32,23 @@ def smear(picture: np.ndarray, length: int) -> np.ndarray:
     return ((total[:, length:] - total[:, :-length]) / length).astype(np.uint8)
 
 
-def damaged(picture: Image.Image, box, rng, width: float, blur: float = 0, quality: int = 0, light: float = 1) -> np.ndarray:
+def damaged(
+    picture: Image.Image, box, rng, width: float, blur: float = 0, quality: int = 0, light: float = 1
+) -> np.ndarray:
     """The car cut out of a picture that was made worse, in the size the network wants."""
     x1, y1, x2, y2 = box
     dx, dy = 0.15 * (x2 - x1), 0.15 * (y2 - y1)
-    left, top, right, bottom = max(0, x1 - dx), max(0, y1 - dy), min(picture.width, x2 + dx), min(picture.height, y2 + dy)
+    left, top, right, bottom = (
+        max(0, x1 - dx),
+        max(0, y1 - dy),
+        min(picture.width, x2 + dx),
+        min(picture.height, y2 + dy),
+    )
     scale = min(1, width / (x2 - x1))
     size = max(8, round((right - left) * scale)), max(8, round((bottom - top) * scale))
-    seen = np.asarray(picture.resize(size, Image.BOX if scale < 0.5 else Image.BILINEAR, box=(left, top, right, bottom)))
+    seen = np.asarray(
+        picture.resize(size, Image.BOX if scale < 0.5 else Image.BILINEAR, box=(left, top, right, bottom))
+    )
     seen = smear(seen, round(blur * (x2 - x1) * scale))
     if light != 1:
         seen = np.clip(seen * light + rng.normal(0, 7, seen.shape), 0, 255).astype(np.uint8)
@@ -53,5 +63,9 @@ def damaged(picture: Image.Image, box, rng, width: float, blur: float = 0, quali
 
 def by_chance(rng) -> dict:
     """Settings for one training picture. Each kind of damage comes in a bit more than half of them."""
-    return {"width": float(np.exp(rng.uniform(np.log(30), np.log(350)))), "blur": rng.uniform(0, 0.14) * (rng.random() < 0.6),
-            "quality": int(rng.uniform(20, 70)) * (rng.random() < 0.6), "light": rng.uniform(0.25, 1.3)}
+    return {
+        "width": float(np.exp(rng.uniform(np.log(30), np.log(350)))),
+        "blur": rng.uniform(0, 0.14) * (rng.random() < 0.6),
+        "quality": int(rng.uniform(20, 70)) * (rng.random() < 0.6),
+        "light": rng.uniform(0.25, 1.3),
+    }

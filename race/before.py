@@ -1,12 +1,13 @@
 """Winning chances before a race, always from a model that has only seen earlier races."""
+
 import numpy as np
 import pandas as pd
 
 from .features import NAMES, build
 from .ranking import RankingModel, top_chance, win_chance
 
-FIRST_SEASON = 2008   # two seasons before it only warm up the running averages
-SEASONS_HALF = 4      # a race this many seasons ago counts half
+FIRST_SEASON = 2008  # two seasons before it only warm up the running averages
+SEASONS_HALF = 4  # a race this many seasons ago counts half
 
 
 def train(table: pd.DataFrame, race_id: int) -> RankingModel:

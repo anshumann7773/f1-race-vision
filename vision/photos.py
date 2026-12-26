@@ -1,7 +1,8 @@
 """Collects freely licensed photos of the cars from Wikimedia Commons, with their credits.
 
-    python -m vision.photos 200        downloads 200 of them; Wikimedia limits how fast
+python -m vision.photos 200        downloads 200 of them; Wikimedia limits how fast
 """
+
 import gzip
 import json
 import random
@@ -13,7 +14,10 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 API = "https://commons.wikimedia.org/w/api.php?"
-AGENT = {"User-Agent": "f1-race-vision/0.1 (https://github.com/anshumann7773/f1-race-vision) python-urllib", "Accept-Encoding": "gzip"}
+AGENT = {
+    "User-Agent": "f1-race-vision/0.1 (https://github.com/anshumann7773/f1-race-vision) python-urllib",
+    "Accept-Encoding": "gzip",
+}
 
 
 def get(url: str, tries: int = 200) -> bytes:
@@ -86,17 +90,25 @@ def list_photos() -> list:
         print(team, len(found), flush=True)
     names = list(found)
     for i in range(0, len(names), 50):
-        answer = ask(prop="imageinfo", iiprop="url|size|extmetadata", iiurlwidth=960,
-                     titles="|".join("File:" + n for n in names[i:i + 50]))
+        answer = ask(
+            prop="imageinfo",
+            iiprop="url|size|extmetadata",
+            iiurlwidth=960,
+            titles="|".join("File:" + n for n in names[i : i + 50]),
+        )
         for page in answer["query"]["pages"]:
             photo, info = found.get(page["title"].split(":", 1)[1]), page.get("imageinfo")
             if photo is None or not info:
                 continue
             info, meta = info[0], info[0]["extmetadata"]
-            photo.update(url=info.get("thumburl", info["url"]).split("?")[0].replace("//thumb.", "//upload."), page=info["descriptionurl"],
-                         width=info["width"], height=info["height"],
-                         licence=meta.get("LicenseShortName", {}).get("value", ""),
-                         author=meta.get("Artist", {}).get("value", ""))
+            photo.update(
+                url=info.get("thumburl", info["url"]).split("?")[0].replace("//thumb.", "//upload."),
+                page=info["descriptionurl"],
+                width=info["width"],
+                height=info["height"],
+                licence=meta.get("LicenseShortName", {}).get("value", ""),
+                author=meta.get("Artist", {}).get("value", ""),
+            )
     return [p for p in found.values() if p.get("licence", "").lower().startswith(FREE)]
 
 
@@ -106,7 +118,9 @@ def varied(photos: list) -> list:
     photos = random.Random(0).sample(photos, len(photos))
     teams, drivers, authors, out = Counter(), Counter(), Counter(), []
     while photos:
-        best = min(photos, key=lambda p: (teams[p["team"]], drivers[p["team"], p["driver"]], authors[p["team"], p["author"]]))
+        best = min(
+            photos, key=lambda p: (teams[p["team"]], drivers[p["team"], p["driver"]], authors[p["team"], p["author"]])
+        )
         photos.remove(best)
         out.append(best)
         teams[best["team"]] += 1
@@ -133,4 +147,5 @@ def download(folder, most: int):
 
 if __name__ == "__main__":
     from race.data import DATA
+
     download(DATA / "photos", int(sys.argv[1]) if len(sys.argv) > 1 else 378)

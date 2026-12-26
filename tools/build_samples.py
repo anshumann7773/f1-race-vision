@@ -1,7 +1,8 @@
 """Puts sample photos on the camera page and writes the page with all photo credits.
 
-    python tools/build_samples.py        needs the photos of vision.photos
+python tools/build_samples.py        needs the photos of vision.photos
 """
+
 import html
 import json
 import random
@@ -17,8 +18,8 @@ from vision.learn import plain
 from vision.photos import CARS_2026
 
 SAMPLES = ROOT / "web" / "samples"
-CHOSEN = ROOT / "tools" / "samples.txt"   # one photo name per line, chosen by eye
-SEEN = ROOT / "tools" / "seen.json"       # what the camera page found in the first photo, shown before anything is loaded
+CHOSEN = ROOT / "tools" / "samples.txt"  # one photo name per line, chosen by eye
+SEEN = ROOT / "tools" / "seen.json"  # what the camera page found in the first photo, shown before anything is loaded
 
 
 def author(photo: dict) -> str:
@@ -26,7 +27,9 @@ def author(photo: dict) -> str:
 
 
 def samples(photos: dict):
-    names = CHOSEN.read_text().split() if CHOSEN.exists() else random.Random(1).sample(sorted(photos), min(12, len(photos)))
+    names = (
+        CHOSEN.read_text().split() if CHOSEN.exists() else random.Random(1).sample(sorted(photos), min(12, len(photos)))
+    )
     SAMPLES.mkdir(exist_ok=True)
     (SAMPLES / "small").mkdir(exist_ok=True)
     for old in SAMPLES.rglob("*.jpg"):
@@ -39,8 +42,15 @@ def samples(photos: dict):
         picture.thumbnail((360, 360))
         picture.save(SAMPLES / "small" / name, quality=80)
         team = CARS_2026[photo["team"]][0]
-        rows.append({"file": name, "alt": f"{team}, {photo['driver']}" if photo["driver"] else team,
-                     "author": author(photo), "licence": photo["licence"], "page": photo["page"]})
+        rows.append(
+            {
+                "file": name,
+                "alt": f"{team}, {photo['driver']}" if photo["driver"] else team,
+                "author": author(photo),
+                "licence": photo["licence"],
+                "page": photo["page"],
+            }
+        )
     seen = json.loads(SEEN.read_text()) if SEEN.exists() else {}
     for row in rows:
         if row["file"] in seen:
@@ -53,6 +63,7 @@ def credits(photos: dict, shown: set):
     def line(p):
         title = html.escape(p["file"].rsplit(".", 1)[0])
         return f'<li><a href="{html.escape(p["page"])}">{title}</a> by {html.escape(author(p))}, {html.escape(p["licence"])}</li>'
+
     first = "\n".join(line(p) for n, p in photos.items() if n in shown)
     rest = "\n".join(line(p) for n, p in photos.items() if n not in shown)
     (ROOT / "web" / "credits.html").write_text(f"""<!doctype html>
@@ -83,7 +94,11 @@ def credits(photos: dict, shown: set):
 
 
 if __name__ == "__main__":
-    photos = {p["name"]: p for p in json.loads((DATA / "photos" / "photos.json").read_text()) if (DATA / "photos" / p["name"]).exists()}
+    photos = {
+        p["name"]: p
+        for p in json.loads((DATA / "photos" / "photos.json").read_text())
+        if (DATA / "photos" / p["name"]).exists()
+    }
     rows = samples(photos)
     credits(photos, {r["file"] for r in rows})
     print(f"{len(rows)} samples, {len(photos)} credits")

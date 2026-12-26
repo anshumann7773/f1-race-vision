@@ -1,429 +1,775 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Undercut: take an F1 car apart, then win a race with it</title>
-<meta name="description" content="A Formula 1 car you can take apart, a wind tunnel you can draw in, and a simulator that shows what another pit stop would have changed in a real race.">
-<meta property="og:type" content="website">
-<meta property="og:title" content="Take an F1 car apart. Then win a race with it.">
-<meta property="og:description" content="Blow smoke over a 3D car, melt its brakes, draw in the wind tunnel, then change the strategy of a real race of 2025 or 2026. All in your browser.">
-<meta property="og:url" content="https://anshumann7773.github.io/f1-race-vision/">
-<meta property="og:image" content="https://anshumann7773.github.io/f1-race-vision/share.jpg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0a0b0d">
-<link rel="preload" href="fonts/mona.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="inside.css">
-<link rel="modulepreload" href="lib/three.js" fetchpriority="low">
-<link rel="modulepreload" href="world.js" fetchpriority="low">
-<link rel="modulepreload" href="sim.js">
-<link rel="modulepreload" href="teams.js">
-<link rel="modulepreload" href="follow.js">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7'/><path d='M4 21h8l8-10h8' fill='none' stroke='%23fff' stroke-width='4'/><circle cx='16' cy='16' r='4.5' fill='%23ffc800'/></svg>">
-</head>
-<body>
-<header class="top">
-  <a class="brand" href="#inside">Undercut</a>
-  <nav>
-    <a href="#inside">Car</a>
-    <a href="#tunnel">Wind tunnel</a>
-    <a href="#strategy">Strategy</a>
-    <a href="#race">Race</a>
-    <a href="#title">Season</a>
-    <a href="#camera">Camera</a>
-    <a href="#proof">Accuracy</a>
-    <a href="https://github.com/anshumann7773/f1-race-vision">Code</a>
-  </nav>
-</header>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Undercut: take an F1 car apart, then win a race with it</title>
+    <meta
+      name="description"
+      content="A Formula 1 car you can take apart, a wind tunnel you can draw in, and a simulator that shows what another pit stop would have changed in a real race."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Take an F1 car apart. Then win a race with it." />
+    <meta
+      property="og:description"
+      content="Blow smoke over a 3D car, melt its brakes, draw in the wind tunnel, then change the strategy of a real race of 2025 or 2026. All in your browser."
+    />
+    <meta property="og:url" content="https://anshumann7773.github.io/f1-race-vision/" />
+    <meta property="og:image" content="https://anshumann7773.github.io/f1-race-vision/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#0a0b0d" />
+    <link rel="preload" href="fonts/mona.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="inside.css" />
+    <link rel="modulepreload" href="lib/three.js" fetchpriority="low" />
+    <link rel="modulepreload" href="world.js" fetchpriority="low" />
+    <link rel="modulepreload" href="sim.js" />
+    <link rel="modulepreload" href="teams.js" />
+    <link rel="modulepreload" href="follow.js" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7'/><path d='M4 21h8l8-10h8' fill='none' stroke='%23fff' stroke-width='4'/><circle cx='16' cy='16' r='4.5' fill='%23ffc800'/></svg>"
+    />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="#inside">Undercut</a>
+      <nav>
+        <a href="#inside">Car</a>
+        <a href="#tunnel">Wind tunnel</a>
+        <a href="#strategy">Strategy</a>
+        <a href="#race">Race</a>
+        <a href="#title">Season</a>
+        <a href="#camera">Camera</a>
+        <a href="#proof">Accuracy</a>
+        <a href="https://github.com/anshumann7773/f1-race-vision">Code</a>
+      </nav>
+    </header>
 
-<main>
-<section id="inside" class="inside" data-at="start" aria-label="The car, part by part">
-  <div class="show">
-    <canvas id="car-canvas" aria-label="A Formula 1 car in 3D. Drag to turn it"></canvas>
-    <div id="hotspots" class="hotspots"></div>
-    <p id="speedo" class="speedo" aria-hidden="true"><b id="speedo-v">0</b><span>km/h<br>gear <span id="speedo-gear">1</span></span></p>
-    <nav id="rail" class="rail" aria-label="Parts of the car">
-      <a href="#start">Car</a><a href="#apart">Apart</a><a href="#smoke">Air</a><a href="#wings">Wings</a><a href="#floor">Floor</a><a href="#brakes">Brakes</a><a href="#power">Power</a><a href="#tyres">Tyres</a><a href="#behind">Dirty air</a>
-      <a href="#tunnel" class="to-tunnel">Wind tunnel</a>
-      <a href="#strategy" class="skip">Skip to the race</a>
-    </nav>
-  </div>
-  <div class="chapters">
-    <article class="chapter on" id="start"><div class="words">
-      <h1>Take an F1&nbsp;car apart. Then win a race with it.</h1>
-      <p>Everything on this page can be touched. Turn the car, blow smoke over it, melt its brakes, and then change the strategy of a real race.</p>
-      <div class="controls"><button type="button" id="drive" class="hold">Hold to accelerate</button><button type="button" id="sound" class="quiet" aria-pressed="false">Sound off</button><div id="paints" class="paints" role="group" aria-label="Paint"></div></div>
-    </div></article>
-    <article class="chapter" id="apart"><div class="words">
-      <h2>It is all one idea: grip</h2>
-      <p>A Formula 1 car weighs about 770 kilos with its driver. The engine is the easy part. The hard part is to press four tyres onto the road hard enough to use it.</p>
-      <p>Press a part to see what it does.</p>
-    </div></article>
-    <article class="chapter" id="smoke"><div class="words">
-      <h2>Hold the smoke yourself</h2>
-      <p id="smoke-hint">Move over the car, and the smoke follows you. Blue air is slow, orange air is faster than the car itself.</p>
-      <p>This is not a drawing. The air was calculated around this very car, in 3.3 million small cells.</p>
-      <div class="controls"><button type="button" id="pressure" class="toggle" aria-pressed="false">Show the pressure on the skin</button></div>
-      <p class="key"><i class="pull"></i>pulls <i class="push"></i>pushes</p>
-    </div></article>
-    <article class="chapter" id="wings"><div class="words">
-      <h2>Wings that change their mind</h2>
-      <p>A wing is good in a corner and a brake on the straight. So since 2026 the flaps move, at both ends of the car.</p>
-      <div class="controls"><div class="choose" id="mode" role="group" aria-label="Position of the wings"><button type="button" data-mode="0" aria-pressed="true">Corner</button><button type="button" data-mode="1" aria-pressed="false">Straight</button></div></div>
-      <p id="mode-says" class="says" aria-live="polite"></p>
-    </div></article>
-    <article class="chapter" id="floor"><div class="words">
-      <h2>The floor sucks the car to the road</h2>
-      <p>The floor is a wing too, only wide, flat and very close to the ground. It thins out the pressure below the car, and the air above presses down on it. Blue is where it pulls.</p>
-      <label class="slide"><span>Speed <b id="floor-speed-says"></b></span><input type="range" id="floor-speed" min="60" max="320" step="10" value="300"></label>
-      <p class="meter"><b id="floor-force"></b><span>of the force at 300 km/h</span><i id="floor-bar"></i></p>
-      <p class="small">Half the speed leaves only a quarter of the force. That is why slow corners feel so slippery.</p>
-    </div></article>
-    <article class="chapter" id="brakes"><div class="words">
-      <h2>From 320 to 80 before you finish this sentence</h2>
-      <div class="controls"><button type="button" id="brake" class="hold">Hold to brake</button></div>
-      <dl class="numbers"><div class="big"><dt>Speed</dt><dd><b id="brake-v">320</b> km/h</dd></div><div><dt>Distance</dt><dd id="brake-m">0 m</dd></div><div><dt>Disc</dt><dd id="brake-heat">450 °C</dd></div><div><dt>Into the battery</dt><dd id="brake-saved">0.0 MJ</dd></div><div><dt>Lost as heat</dt><dd id="brake-burnt">0.0 MJ</dd></div></dl>
-      <p class="small">The electric motor can only take 350 kW. Everything beyond that has to become heat in a carbon disc.</p>
-    </div></article>
-    <article class="chapter" id="power"><div class="words">
-      <h2>Half of it is electric</h2>
-      <p>The engine gives about 400 kW. A motor on the same shaft adds up to 350 kW, for as long as the driver has charge left.</p>
-      <div class="controls"><button type="button" id="boost" class="hold">Hold for electric power</button></div>
-      <p class="meter blue"><b><span id="boost-kw">400</span> kW</b><span><span id="boost-left">24.3 s</span> of full electric power left in this lap</span><i id="boost-bar"></i></p>
-      <p class="small">A lap gives back about 8.5 MJ. Spend it all to overtake, and you are slow on the next straight.</p>
-    </div></article>
-    <article class="chapter" id="tyres"><div class="words">
-      <h2>The part that decides races</h2>
-      <p>Soft rubber grips more and dies sooner. This curve is learned from every racing lap since 2023.</p>
-      <div class="controls"><div class="choose" id="compound" role="group" aria-label="Tyre"><button type="button" data-tyre="soft" aria-pressed="false" style="--t:var(--soft)">Soft</button><button type="button" data-tyre="medium" aria-pressed="true" style="--t:var(--medium)">Medium</button><button type="button" data-tyre="hard" aria-pressed="false" style="--t:var(--hard)">Hard</button></div></div>
-      <label class="slide"><span>Age of the tyre <b id="tyre-age-says"></b></span><input type="range" id="tyre-age" min="0" max="40" value="12"></label>
-      <p class="meter bare"><b id="tyre-lost"></b><span id="tyre-where"></span></p>
-      <p class="small">New tyres cost a stop of about 20 seconds. When to pay for them is the whole game.</p>
-    </div></article>
-    <article class="chapter" id="behind"><div class="words">
-      <h2>The worst place is right behind</h2>
-      <p>The car in front leaves slow, stirred air. The closer you follow, the less your own wings have to work with. Your tyres slide and get old sooner.</p>
-      <label class="slide"><span>Distance <b id="gap-says"></b></span><input type="range" id="gap" min="5" max="25" value="10"></label>
-      <p class="meter"><b id="gap-force"></b><span>of the grip from the air is left</span><i id="gap-bar"></i></p>
-      <p>So don’t fight on the track. Stop for new tyres first, and pass while the other car is in the pits. That is an undercut.</p>
-      <div class="controls"><a class="go" href="#strategy">Try it in a real race</a></div>
-    </div></article>
-  </div>
-</section>
-
-<section id="tunnel" class="tunnel" aria-label="Wind tunnel">
-  <div class="tunnel-head">
-    <h2>Now draw your own, and put it in the wind</h2>
-    <p>A real flow simulation runs on your graphics chip, about a hundred thousand cells at a time. Draw on the picture, or start from a shape.</p>
-  </div>
-  <div class="tunnel-view">
-    <canvas id="tunnel-canvas" aria-label="Wind tunnel. Draw a shape with the pointer"></canvas>
-    <p id="tunnel-hint" class="tunnel-hint" hidden>Draw here</p>
-  </div>
-  <div class="tunnel-tools">
-    <div class="choose" id="tunnel-kinds" role="group" aria-label="Shape"></div>
-    <label id="tunnel-angle" class="slide"><span>Angle <b id="wing-angle-says">12°</b></span><input type="range" id="wing-angle" min="-10" max="35" value="12"></label>
-    <label id="tunnel-word" class="word" hidden><span>Your name</span><input type="text" id="wing-word" maxlength="12" autocomplete="off" spellcheck="false" placeholder="you"></label>
-    <div class="tunnel-pens"><button type="button" id="tunnel-rub" class="toggle" aria-pressed="false">Rubber</button><button type="button" id="tunnel-clear" class="toggle">Clear</button></div>
-    <div class="choose" id="tunnel-look" role="group" aria-label="What to show"><button type="button" data-look="0" aria-pressed="true">Smoke</button><button type="button" data-look="1" aria-pressed="false">Pressure</button><button type="button" data-look="2" aria-pressed="false">Swirl</button></div>
-  </div>
-  <div class="tunnel-out">
-    <p class="gauge"><span>Drag</span><b id="tunnel-drag">0</b><i></i></p>
-    <p class="gauge blue"><span id="tunnel-down-name">Downforce</span><b id="tunnel-down">0</b><i></i></p>
-    <p id="tunnel-says" class="tunnel-says" aria-live="off"></p>
-    <p class="small">A flat world with thicker air than the real one, so compare shapes with each other, not with a real car.</p>
-  </div>
-</section>
-
-<section id="trick" class="trick" aria-label="The undercut in slow motion">
-  <div class="tunnel-head">
-    <h2>The trick that wins races from behind</h2>
-    <p>Overtaking on the track is hard. Changing tyres one lap before your rival is easier. It is called an undercut, and this page is named after it.</p>
-  </div>
-  <canvas id="trick-canvas" role="img" aria-label="Two cars from the side. The one behind stops for tyres first and ends up in front"></canvas>
-  <div class="trick-line" id="trick-line" aria-hidden="true"></div>
-  <div class="trick-tools">
-    <p id="trick-says" class="tunnel-says" aria-live="polite"></p>
-    <label class="slide"><span>You are behind by <b id="trick-gap-says"></b></span><input type="range" id="trick-gap" min="0.5" max="6" step="0.1" value="1.8"></label>
-    <label class="slide"><span>The rival answers <b id="trick-wait-says"></b></span><input type="range" id="trick-wait" min="1" max="5" value="2"></label>
-    <button type="button" id="trick-play" class="toggle">Watch it again</button>
-    <p class="small">Calculated for free air and two perfect stops. <a href="#undercut">How often it works in real races</a> is further down.</p>
-  </div>
-</section>
-
-<section id="strategy" class="stage waiting" aria-label="Strategy simulator">
-  <canvas id="track" aria-label="The circuit with the cars on it. Drag to turn it"></canvas>
-  <div id="labels" class="labels" aria-hidden="true"></div>
-  <div class="intro">
-    <h2><span>Move the pit stop.</span> See how the race changes.</h2>
-    <p class="stage-says">Every car on this circuit is simulated, 2,500 races for each change you make. <button type="button" id="tour" aria-haspopup="dialog">Show me how</button></p>
-    <div class="choices">
-      <button type="button" id="race-button" class="choice" aria-haspopup="dialog"></button>
-      <button type="button" id="driver-button" class="choice" aria-haspopup="dialog"></button>
-      <div class="choice grid" role="group" aria-label="Starting place"><strong id="grid-place"></strong><span><b>Starting place</b><span id="grid-note"></span></span>
-        <button type="button" id="grid-up" aria-label="Start one place further ahead">▲</button><button type="button" id="grid-down" aria-label="Start one place further back">▼</button></div>
-      <button type="button" id="day-button" class="choice" hidden></button>
-    </div>
-  </div>
-  <aside class="tower" aria-label="Running order">
-    <div class="tower-head"><span id="tower-lap">Lap 0</span><span id="tower-state"></span></div>
-    <ol id="tower"></ol>
-  </aside>
-
-  <div class="deck">
-    <div class="play">
-      <button id="play" type="button" aria-label="Pause"></button>
-      <div class="switch" role="group" aria-label="What to show on the track">
-        <button type="button" id="show-plan" aria-pressed="true">Your race</button>
-        <button type="button" id="show-real" aria-pressed="false">Real race</button>
-      </div>
-      <div class="switch" role="group" aria-label="Where to look from" id="views">
-        <button type="button" id="view-circuit" aria-pressed="true">Circuit</button>
-        <button type="button" id="view-car" aria-pressed="false">Behind the car</button>
-      </div>
-      <span id="play-note" class="note" hidden></span>
-      <div class="tools">
-        <button id="add-stop" type="button">Add a stop</button>
-        <button id="copy-real" type="button">Use the real one</button>
-        <button id="share" type="button">Copy link</button>
-        <button id="film-it" type="button" hidden title="Films ten seconds of what is on the circuit now, as a square video">Save a video</button>
-        <button id="go-live" type="button">Race it live</button>
-        <button id="best" type="button" class="strong">Find the best</button>
-      </div>
-    </div>
-    <p id="verdict" class="verdict" aria-live="polite"></p>
-    <div class="rows">
-      <span class="row-name">Your strategy</span>
-      <div id="strip" class="strip"></div>
-      <span class="row-name" id="real-name">Real strategy</span>
-      <div id="real-strip" class="strip small" title="Click to see that lap"></div>
-      <span class="row-name">Safety car</span>
-      <div id="events" class="events"></div>
-      <label class="row-name" for="from">Take over</label>
-      <div class="from"><input id="from" type="range" min="0" value="0" step="1"><output id="from-text" for="from">before the start</output></div>
-      <span class="row-name">Lap</span>
-      <div id="ticks" class="ticks" aria-hidden="true"></div>
-      <div class="axis" id="axis" aria-hidden="true"><i id="playhead"></i></div>
-    </div>
-  </div>
-
-  <div id="game" class="deck game" hidden>
-    <p class="verdict" id="game-place" aria-live="polite"></p>
-    <div class="wall">
-      <div class="play">
-        <button id="game-play" type="button" aria-label="Pause"></button>
-        <div class="switch" role="group" aria-label="Speed" id="speeds">
-          <button type="button" data-speed="1" aria-pressed="true">1×</button><button type="button" data-speed="2" aria-pressed="false">2×</button><button type="button" data-speed="4" aria-pressed="false">4×</button>
+    <main>
+      <section id="inside" class="inside" data-at="start" aria-label="The car, part by part">
+        <div class="show">
+          <canvas id="car-canvas" aria-label="A Formula 1 car in 3D. Drag to turn it"></canvas>
+          <div id="hotspots" class="hotspots"></div>
+          <p id="speedo" class="speedo" aria-hidden="true">
+            <b id="speedo-v">0</b><span>km/h<br />gear <span id="speedo-gear">1</span></span>
+          </p>
+          <nav id="rail" class="rail" aria-label="Parts of the car">
+            <a href="#start">Car</a><a href="#apart">Apart</a><a href="#smoke">Air</a><a href="#wings">Wings</a
+            ><a href="#floor">Floor</a><a href="#brakes">Brakes</a><a href="#power">Power</a><a href="#tyres">Tyres</a
+            ><a href="#behind">Dirty air</a>
+            <a href="#tunnel" class="to-tunnel">Wind tunnel</a>
+            <a href="#strategy" class="skip">Skip to the race</a>
+          </nav>
         </div>
-        <ul id="game-facts" class="facts"></ul>
-        <button type="button" id="game-leave">Leave</button>
+        <div class="chapters">
+          <article class="chapter on" id="start">
+            <div class="words">
+              <h1>Take an F1&nbsp;car apart. Then win a race with it.</h1>
+              <p>
+                Everything on this page can be touched. Turn the car, blow smoke over it, melt its brakes, and then
+                change the strategy of a real race.
+              </p>
+              <div class="controls">
+                <button type="button" id="drive" class="hold">Hold to accelerate</button
+                ><button type="button" id="sound" class="quiet" aria-pressed="false">Sound off</button>
+                <div id="paints" class="paints" role="group" aria-label="Paint"></div>
+              </div>
+            </div>
+          </article>
+          <article class="chapter" id="apart">
+            <div class="words">
+              <h2>It is all one idea: grip</h2>
+              <p>
+                A Formula 1 car weighs about 770 kilos with its driver. The engine is the easy part. The hard part is to
+                press four tyres onto the road hard enough to use it.
+              </p>
+              <p>Press a part to see what it does.</p>
+            </div>
+          </article>
+          <article class="chapter" id="smoke">
+            <div class="words">
+              <h2>Hold the smoke yourself</h2>
+              <p id="smoke-hint">
+                Move over the car, and the smoke follows you. Blue air is slow, orange air is faster than the car
+                itself.
+              </p>
+              <p>This is not a drawing. The air was calculated around this very car, in 3.3 million small cells.</p>
+              <div class="controls">
+                <button type="button" id="pressure" class="toggle" aria-pressed="false">
+                  Show the pressure on the skin
+                </button>
+              </div>
+              <p class="key"><i class="pull"></i>pulls <i class="push"></i>pushes</p>
+            </div>
+          </article>
+          <article class="chapter" id="wings">
+            <div class="words">
+              <h2>Wings that change their mind</h2>
+              <p>
+                A wing is good in a corner and a brake on the straight. So since 2026 the flaps move, at both ends of
+                the car.
+              </p>
+              <div class="controls">
+                <div class="choose" id="mode" role="group" aria-label="Position of the wings">
+                  <button type="button" data-mode="0" aria-pressed="true">Corner</button
+                  ><button type="button" data-mode="1" aria-pressed="false">Straight</button>
+                </div>
+              </div>
+              <p id="mode-says" class="says" aria-live="polite"></p>
+            </div>
+          </article>
+          <article class="chapter" id="floor">
+            <div class="words">
+              <h2>The floor sucks the car to the road</h2>
+              <p>
+                The floor is a wing too, only wide, flat and very close to the ground. It thins out the pressure below
+                the car, and the air above presses down on it. Blue is where it pulls.
+              </p>
+              <label class="slide"
+                ><span>Speed <b id="floor-speed-says"></b></span
+                ><input type="range" id="floor-speed" min="60" max="320" step="10" value="300"
+              /></label>
+              <p class="meter"><b id="floor-force"></b><span>of the force at 300 km/h</span><i id="floor-bar"></i></p>
+              <p class="small">
+                Half the speed leaves only a quarter of the force. That is why slow corners feel so slippery.
+              </p>
+            </div>
+          </article>
+          <article class="chapter" id="brakes">
+            <div class="words">
+              <h2>From 320 to 80 before you finish this sentence</h2>
+              <div class="controls"><button type="button" id="brake" class="hold">Hold to brake</button></div>
+              <dl class="numbers">
+                <div class="big">
+                  <dt>Speed</dt>
+                  <dd><b id="brake-v">320</b> km/h</dd>
+                </div>
+                <div>
+                  <dt>Distance</dt>
+                  <dd id="brake-m">0 m</dd>
+                </div>
+                <div>
+                  <dt>Disc</dt>
+                  <dd id="brake-heat">450 °C</dd>
+                </div>
+                <div>
+                  <dt>Into the battery</dt>
+                  <dd id="brake-saved">0.0 MJ</dd>
+                </div>
+                <div>
+                  <dt>Lost as heat</dt>
+                  <dd id="brake-burnt">0.0 MJ</dd>
+                </div>
+              </dl>
+              <p class="small">
+                The electric motor can only take 350 kW. Everything beyond that has to become heat in a carbon disc.
+              </p>
+            </div>
+          </article>
+          <article class="chapter" id="power">
+            <div class="words">
+              <h2>Half of it is electric</h2>
+              <p>
+                The engine gives about 400 kW. A motor on the same shaft adds up to 350 kW, for as long as the driver
+                has charge left.
+              </p>
+              <div class="controls"><button type="button" id="boost" class="hold">Hold for electric power</button></div>
+              <p class="meter blue">
+                <b><span id="boost-kw">400</span> kW</b
+                ><span><span id="boost-left">24.3 s</span> of full electric power left in this lap</span
+                ><i id="boost-bar"></i>
+              </p>
+              <p class="small">
+                A lap gives back about 8.5 MJ. Spend it all to overtake, and you are slow on the next straight.
+              </p>
+            </div>
+          </article>
+          <article class="chapter" id="tyres">
+            <div class="words">
+              <h2>The part that decides races</h2>
+              <p>Soft rubber grips more and dies sooner. This curve is learned from every racing lap since 2023.</p>
+              <div class="controls">
+                <div class="choose" id="compound" role="group" aria-label="Tyre">
+                  <button type="button" data-tyre="soft" aria-pressed="false" style="--t: var(--soft)">Soft</button
+                  ><button type="button" data-tyre="medium" aria-pressed="true" style="--t: var(--medium)">
+                    Medium</button
+                  ><button type="button" data-tyre="hard" aria-pressed="false" style="--t: var(--hard)">Hard</button>
+                </div>
+              </div>
+              <label class="slide"
+                ><span>Age of the tyre <b id="tyre-age-says"></b></span
+                ><input type="range" id="tyre-age" min="0" max="40" value="12"
+              /></label>
+              <p class="meter bare"><b id="tyre-lost"></b><span id="tyre-where"></span></p>
+              <p class="small">New tyres cost a stop of about 20 seconds. When to pay for them is the whole game.</p>
+            </div>
+          </article>
+          <article class="chapter" id="behind">
+            <div class="words">
+              <h2>The worst place is right behind</h2>
+              <p>
+                The car in front leaves slow, stirred air. The closer you follow, the less your own wings have to work
+                with. Your tyres slide and get old sooner.
+              </p>
+              <label class="slide"
+                ><span>Distance <b id="gap-says"></b></span><input type="range" id="gap" min="5" max="25" value="10"
+              /></label>
+              <p class="meter">
+                <b id="gap-force"></b><span>of the grip from the air is left</span><i id="gap-bar"></i>
+              </p>
+              <p>
+                So don’t fight on the track. Stop for new tyres first, and pass while the other car is in the pits. That
+                is an undercut.
+              </p>
+              <div class="controls"><a class="go" href="#strategy">Try it in a real race</a></div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section id="tunnel" class="tunnel" aria-label="Wind tunnel">
+        <div class="tunnel-head">
+          <h2>Now draw your own, and put it in the wind</h2>
+          <p>
+            A real flow simulation runs on your graphics chip, about a hundred thousand cells at a time. Draw on the
+            picture, or start from a shape.
+          </p>
+        </div>
+        <div class="tunnel-view">
+          <canvas id="tunnel-canvas" aria-label="Wind tunnel. Draw a shape with the pointer"></canvas>
+          <p id="tunnel-hint" class="tunnel-hint" hidden>Draw here</p>
+        </div>
+        <div class="tunnel-tools">
+          <div class="choose" id="tunnel-kinds" role="group" aria-label="Shape"></div>
+          <label id="tunnel-angle" class="slide"
+            ><span>Angle <b id="wing-angle-says">12°</b></span
+            ><input type="range" id="wing-angle" min="-10" max="35" value="12"
+          /></label>
+          <label id="tunnel-word" class="word" hidden
+            ><span>Your name</span
+            ><input type="text" id="wing-word" maxlength="12" autocomplete="off" spellcheck="false" placeholder="you"
+          /></label>
+          <div class="tunnel-pens">
+            <button type="button" id="tunnel-rub" class="toggle" aria-pressed="false">Rubber</button
+            ><button type="button" id="tunnel-clear" class="toggle">Clear</button>
+          </div>
+          <div class="choose" id="tunnel-look" role="group" aria-label="What to show">
+            <button type="button" data-look="0" aria-pressed="true">Smoke</button
+            ><button type="button" data-look="1" aria-pressed="false">Pressure</button
+            ><button type="button" data-look="2" aria-pressed="false">Swirl</button>
+          </div>
+        </div>
+        <div class="tunnel-out">
+          <p class="gauge"><span>Drag</span><b id="tunnel-drag">0</b><i></i></p>
+          <p class="gauge blue"><span id="tunnel-down-name">Downforce</span><b id="tunnel-down">0</b><i></i></p>
+          <p id="tunnel-says" class="tunnel-says" aria-live="off"></p>
+          <p class="small">
+            A flat world with thicker air than the real one, so compare shapes with each other, not with a real car.
+          </p>
+        </div>
+      </section>
+
+      <section id="trick" class="trick" aria-label="The undercut in slow motion">
+        <div class="tunnel-head">
+          <h2>The trick that wins races from behind</h2>
+          <p>
+            Overtaking on the track is hard. Changing tyres one lap before your rival is easier. It is called an
+            undercut, and this page is named after it.
+          </p>
+        </div>
+        <canvas
+          id="trick-canvas"
+          role="img"
+          aria-label="Two cars from the side. The one behind stops for tyres first and ends up in front"
+        ></canvas>
+        <div class="trick-line" id="trick-line" aria-hidden="true"></div>
+        <div class="trick-tools">
+          <p id="trick-says" class="tunnel-says" aria-live="polite"></p>
+          <label class="slide"
+            ><span>You are behind by <b id="trick-gap-says"></b></span
+            ><input type="range" id="trick-gap" min="0.5" max="6" step="0.1" value="1.8"
+          /></label>
+          <label class="slide"
+            ><span>The rival answers <b id="trick-wait-says"></b></span
+            ><input type="range" id="trick-wait" min="1" max="5" value="2"
+          /></label>
+          <button type="button" id="trick-play" class="toggle">Watch it again</button>
+          <p class="small">
+            Calculated for free air and two perfect stops. <a href="#undercut">How often it works in real races</a> is
+            further down.
+          </p>
+        </div>
+      </section>
+
+      <section id="strategy" class="stage waiting" aria-label="Strategy simulator">
+        <canvas id="track" aria-label="The circuit with the cars on it. Drag to turn it"></canvas>
+        <div id="labels" class="labels" aria-hidden="true"></div>
+        <div class="intro">
+          <h2><span>Move the pit stop.</span> See how the race changes.</h2>
+          <p class="stage-says">
+            Every car on this circuit is simulated, 2,500 races for each change you make.
+            <button type="button" id="tour" aria-haspopup="dialog">Show me how</button>
+          </p>
+          <div class="choices">
+            <button type="button" id="race-button" class="choice" aria-haspopup="dialog"></button>
+            <button type="button" id="driver-button" class="choice" aria-haspopup="dialog"></button>
+            <div class="choice grid" role="group" aria-label="Starting place">
+              <strong id="grid-place"></strong><span><b>Starting place</b><span id="grid-note"></span></span>
+              <button type="button" id="grid-up" aria-label="Start one place further ahead">▲</button
+              ><button type="button" id="grid-down" aria-label="Start one place further back">▼</button>
+            </div>
+            <button type="button" id="day-button" class="choice" hidden></button>
+          </div>
+        </div>
+        <aside class="tower" aria-label="Running order">
+          <div class="tower-head"><span id="tower-lap">Lap 0</span><span id="tower-state"></span></div>
+          <ol id="tower"></ol>
+        </aside>
+
+        <div class="deck">
+          <div class="play">
+            <button id="play" type="button" aria-label="Pause"></button>
+            <div class="switch" role="group" aria-label="What to show on the track">
+              <button type="button" id="show-plan" aria-pressed="true">Your race</button>
+              <button type="button" id="show-real" aria-pressed="false">Real race</button>
+            </div>
+            <div class="switch" role="group" aria-label="Where to look from" id="views">
+              <button type="button" id="view-circuit" aria-pressed="true">Circuit</button>
+              <button type="button" id="view-car" aria-pressed="false">Behind the car</button>
+            </div>
+            <span id="play-note" class="note" hidden></span>
+            <div class="tools">
+              <button id="add-stop" type="button">Add a stop</button>
+              <button id="copy-real" type="button">Use the real one</button>
+              <button id="share" type="button">Copy link</button>
+              <button
+                id="film-it"
+                type="button"
+                hidden
+                title="Films ten seconds of what is on the circuit now, as a square video"
+              >
+                Save a video
+              </button>
+              <button id="go-live" type="button">Race it live</button>
+              <button id="best" type="button" class="strong">Find the best</button>
+            </div>
+          </div>
+          <p id="verdict" class="verdict" aria-live="polite"></p>
+          <div class="rows">
+            <span class="row-name">Your strategy</span>
+            <div id="strip" class="strip"></div>
+            <span class="row-name" id="real-name">Real strategy</span>
+            <div id="real-strip" class="strip small" title="Click to see that lap"></div>
+            <span class="row-name">Safety car</span>
+            <div id="events" class="events"></div>
+            <label class="row-name" for="from">Take over</label>
+            <div class="from">
+              <input id="from" type="range" min="0" value="0" step="1" /><output id="from-text" for="from"
+                >before the start</output
+              >
+            </div>
+            <span class="row-name">Lap</span>
+            <div id="ticks" class="ticks" aria-hidden="true"></div>
+            <div class="axis" id="axis" aria-hidden="true"><i id="playhead"></i></div>
+          </div>
+        </div>
+
+        <div id="game" class="deck game" hidden>
+          <p class="verdict" id="game-place" aria-live="polite"></p>
+          <div class="wall">
+            <div class="play">
+              <button id="game-play" type="button" aria-label="Pause"></button>
+              <div class="switch" role="group" aria-label="Speed" id="speeds">
+                <button type="button" data-speed="1" aria-pressed="true">1×</button
+                ><button type="button" data-speed="2" aria-pressed="false">2×</button
+                ><button type="button" data-speed="4" aria-pressed="false">4×</button>
+              </div>
+              <ul id="game-facts" class="facts"></ul>
+              <button type="button" id="game-leave">Leave</button>
+            </div>
+            <div id="game-strip" class="strip"></div>
+            <p id="radio" class="radio" aria-live="polite"></p>
+          </div>
+          <div class="box-now">
+            <b id="box-title">Start on</b>
+            <div>
+              <button type="button" data-tyre="0" style="--t: var(--soft)">Soft</button
+              ><button type="button" data-tyre="1" style="--t: var(--medium)">Medium</button
+              ><button type="button" data-tyre="2" style="--t: var(--hard)">Hard</button>
+            </div>
+            <span id="box-note"></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="outcome band">
+        <div>
+          <h2 id="places-title">Where the car finishes</h2>
+          <div id="places"></div>
+          <p class="legend" id="places-legend"></p>
+        </div>
+        <div>
+          <h2 id="plans-title">Strategies worth trying</h2>
+          <div id="plans"><p class="empty">Racing about a dozen strategies against each other…</p></div>
+        </div>
+        <div class="tabs" role="group" aria-label="Look closer" data-tabs="outcome">
+          <button type="button" aria-pressed="true">Lap by lap</button
+          ><button type="button" aria-pressed="false">When to stop</button
+          ><button type="button" aria-pressed="false">This circuit</button>
+        </div>
+        <div class="unfold">
+          <div class="heading">
+            <h2>Lap by lap</h2>
+            <p class="lead" id="trace-text"></p>
+          </div>
+          <div id="trace"></div>
+          <p class="legend" id="trace-legend"></p>
+        </div>
+        <div class="unfold">
+          <div class="heading">
+            <h2>When to stop</h2>
+            <p class="lead" id="map-text"></p>
+          </div>
+          <div class="switch light" role="group" aria-label="Number of stops">
+            <button type="button" id="map-one" aria-pressed="true">One stop</button
+            ><button type="button" id="map-two" aria-pressed="false">Two stops</button>
+          </div>
+          <div id="map"></div>
+          <p class="legend" id="map-legend"></p>
+        </div>
+        <div class="unfold" id="circuit" hidden>
+          <div class="heading">
+            <h2 id="circuit-title"></h2>
+            <p class="lead" id="circuit-text"></p>
+          </div>
+          <div class="pair">
+            <div>
+              <h3>Seconds lost per lap as tyres get older</h3>
+              <div id="wear"></div>
+            </div>
+            <div>
+              <h3>Compared with the other circuits</h3>
+              <div id="traits"></div>
+            </div>
+          </div>
+          <p class="plans-note">
+            Learned from every race since 2023 that came before this one. These are race laps, in which drivers also
+            save their tyres. A faster car means one percent faster and half a second behind. Press a dot to open that
+            race.
+          </p>
+        </div>
+      </section>
+
+      <section id="race" class="night">
+        <div class="band heading">
+          <h2 id="river-title">Who was going to win?</h2>
+          <p class="lead">
+            The height of a colour is that driver’s chance of winning. It is worked out after every second lap, without
+            knowing how the race ended. Click a moment to take over from there.
+          </p>
+        </div>
+        <div class="band flow">
+          <div id="river"></div>
+          <div id="moment" class="moment" aria-live="off"></div>
+        </div>
+        <div class="band">
+          <div class="tabs" role="group" aria-label="Look closer" data-tabs="race">
+            <button type="button" aria-pressed="true">Before the start</button
+            ><button type="button" aria-pressed="false">Whose strategy worked</button>
+          </div>
+        </div>
+        <div class="band why" id="why" hidden>
+          <div class="heading">
+            <h2 id="why-title"></h2>
+            <p class="lead" id="why-text"></p>
+          </div>
+          <div id="why-chart"></div>
+          <p class="legend" id="why-legend"></p>
+        </div>
+        <div class="band why" id="calls" hidden>
+          <div class="heading">
+            <h2>Whose strategy worked?</h2>
+            <p class="lead" id="calls-text"></p>
+          </div>
+          <div id="calls-chart"></div>
+          <p class="legend">
+            Every real strategy was raced 2,000 times with the safety cars that really came. Zero means as good as the
+            strategies of the others, driven by the same car. Only drivers who finished on dry tyres are listed. Press a
+            driver to choose them.
+          </p>
+        </div>
+      </section>
+
+      <section id="undercut" class="night undercut">
+        <div class="band">
+          <div class="heading">
+            <h2>When does an undercut work?</h2>
+            <p class="lead">
+              The car behind stops first. On new tyres it gains time while the car ahead is still out on old ones.
+              Sooner or later that car answers with its own stop, and then one of them is in front.
+            </p>
+          </div>
+          <p id="undercut-text" class="rewrite-text"></p>
+          <div class="duel">
+            <div class="duel-field">
+              <div id="undercut-chart"></div>
+              <p class="legend">
+                <span class="round" style="--k: #eceae6">Got past</span><span class="round open">Did not</span
+                ><span class="round" id="undercut-key" style="--k: var(--glow)">In this race</span>
+              </p>
+            </div>
+            <div class="duel-panel">
+              <p class="duel-says"><strong id="duel-chance" aria-live="polite"></strong> chance to come out ahead</p>
+              <label
+                ><span>Gap to the car ahead <b id="duel-gap-says"></b></span
+                ><input type="range" id="duel-gap" min="0.1" max="5" step="0.1"
+              /></label>
+              <label
+                ><span>The car ahead answers <b id="duel-wait-says"></b></span
+                ><input type="range" id="duel-wait" min="1" max="10" step="1"
+              /></label>
+              <h3>The most similar real duels</h3>
+              <ul id="duel-like"></ul>
+              <p id="undercut-here"></p>
+            </div>
+          </div>
+          <p id="undercut-test" class="undercut-test"></p>
+        </div>
+      </section>
+
+      <section id="title" class="night title">
+        <div class="band">
+          <div class="heading">
+            <h2 id="title-title">The title fight</h2>
+            <p class="lead">
+              Each line is a driver’s chance to become champion. After every race, the rest of the season is raced
+              20,000 times from there. Press a race to open it in the simulator.
+            </p>
+          </div>
+          <div class="title-panel">
+            <div id="title-chart"></div>
+            <div id="title-moment" class="moment" aria-live="off"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="rewrite" class="night title">
+        <div class="band">
+          <div class="heading">
+            <h2>Rewrite the season</h2>
+            <p class="lead">
+              Press a result to change it: the other cars move up or down. Press a race to leave it out. Or count the
+              points by older rules, which had no sprints.
+            </p>
+          </div>
+          <p id="rewrite-text" class="rewrite-text" aria-live="polite"></p>
+          <div class="rewrite-tools">
+            <div class="switch" role="group" aria-label="Points rules" id="rewrite-rules"></div>
+            <div class="tools">
+              <button type="button" id="rewrite-share">Copy link</button
+              ><button type="button" id="rewrite-reset">Back to the real season</button>
+            </div>
+          </div>
+          <div id="rewrite-table" class="rewrite-table"></div>
+          <button type="button" id="rewrite-all" class="plain"></button>
+          <div id="rewrite-pick" class="rewrite-pick" role="dialog" aria-label="Choose a place" hidden></div>
+        </div>
+      </section>
+
+      <section id="camera" class="camera band">
+        <div class="heading">
+          <h2>It knows a car when it sees one</h2>
+          <p class="lead">
+            Open a photo or video, or point your camera at a track or a screen. The page finds the Formula 1 cars, names
+            their teams and times them at a line. Your pictures never leave this device.
+          </p>
+        </div>
+        <div class="viewer">
+          <div class="view" id="view">
+            <video id="film" playsinline muted hidden></video>
+            <canvas id="picture"></canvas>
+            <canvas id="marks"></canvas>
+            <div id="handles" hidden>
+              <button
+                type="button"
+                class="handle"
+                aria-label="Upper end of the timing line. Arrow keys move it"
+              ></button>
+              <button
+                type="button"
+                class="handle"
+                aria-label="Lower end of the timing line. Arrow keys move it"
+              ></button>
+            </div>
+            <p id="view-note" class="view-note" aria-live="polite" hidden></p>
+            <p id="view-credit" class="view-credit"></p>
+          </div>
+          <aside class="found" aria-label="What the camera sees">
+            <div class="view-tools">
+              <button type="button" id="use-camera" class="strong">Use my camera</button>
+              <label class="button"
+                >Open a photo or video<input type="file" id="open-file" accept="image/*,video/*"
+              /></label>
+              <button type="button" id="film-pause" hidden>Pause</button>
+            </div>
+            <div id="cars">
+              <p class="empty">
+                Choose a photo below. The first time, your browser loads the two networks, about 110 MB.
+              </p>
+            </div>
+            <div id="passed" hidden>
+              <h3>Passed the line</h3>
+              <ol id="passings"></ol>
+              <label class="at-lap"
+                >If this is the order after lap <output id="at-lap-text"></output
+                ><input type="range" id="at-lap" min="1"
+              /></label>
+              <div id="order-chances"></div>
+            </div>
+            <form id="ask" class="ask" hidden>
+              <label for="question">Ask about this picture</label>
+              <div>
+                <input
+                  id="question"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="Is the track wet?"
+                  maxlength="200"
+                /><button type="submit">Ask</button>
+              </div>
+              <button type="button" id="read-numbers">Read the car numbers</button>
+              <p id="reply" aria-live="polite">
+                A small language model answers on your own device. The first time, it loads 715 MB.
+              </p>
+            </form>
+          </aside>
+          <div id="samples" class="samples" aria-label="Sample photos"></div>
+          <p class="samples-note">
+            The camera has learned from photos like these, so your own pictures are the fairer test.
+          </p>
+        </div>
+      </section>
+
+      <section id="proof" class="proof band">
+        <div class="heading">
+          <h2>How good is it?</h2>
+          <p class="lead">
+            Tested on past races only. For every race, the models had learned from the races before it and from nothing
+            later.
+          </p>
+        </div>
+        <div class="proofs folded" id="proofs">
+          <div></div>
+          <div></div>
+        </div>
+        <button type="button" class="more" data-more="proofs">Show every test</button>
+      </section>
+
+      <section id="parts" class="parts band">
+        <div class="heading">
+          <h2>How it works</h2>
+          <p class="lead">
+            Eight parts. They were trained beforehand, and the simulator, the camera and the language model run in your
+            browser. There is no server behind this page.
+          </p>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Part</th>
+              <th>What it does</th>
+              <th>What it learned from</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Ranking model</th>
+              <td>Gives every driver a strength before the start and turns the strengths into chances of winning.</td>
+              <td>Grid, qualifying gaps, form, team and reliability in every earlier race</td>
+            </tr>
+            <tr>
+              <th scope="row">Tyre model</th>
+              <td>Knows how much time each tyre loses with every lap, at each circuit.</td>
+              <td>Every racing lap since 2023</td>
+            </tr>
+            <tr>
+              <th scope="row">Pit walls</th>
+              <td>
+                A small neural network decides when the other teams stop, so they react to you and to safety cars.
+              </td>
+              <td>When real teams stopped</td>
+            </tr>
+            <tr>
+              <th scope="row">Simulator</th>
+              <td>
+                Drives lap by lap with traffic, overtaking, safety cars, slow stops and retirements, 2,500 times for
+                each question.
+              </td>
+              <td>How often each of these happens in real races</td>
+            </tr>
+            <tr>
+              <th scope="row">Undercut</th>
+              <td>
+                Says how likely an early stop is to get you past the car ahead, also over the radio in the live race.
+              </td>
+              <td>All 484 undercuts since 2023</td>
+            </tr>
+            <tr>
+              <th scope="row">Title fight</th>
+              <td>Races the rest of a season 20,000 times to see who becomes champion.</td>
+              <td>Form of drivers and teams since 2008, without starting grids, because nobody knows those yet</td>
+            </tr>
+            <tr>
+              <th scope="row">Camera</th>
+              <td>
+                One network finds the cars, a second describes them, and a layer on top names the team. A tracker times
+                each car.
+              </td>
+              <td>Free photos of the 2026 cars from Wikimedia Commons</td>
+            </tr>
+            <tr>
+              <th scope="row">Language model</th>
+              <td>Answers questions about the picture and reads car numbers.</td>
+              <td>Qwen3.5 with 0.8 billion parameters, used unchanged</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+
+    <footer>
+      <div class="band">
+        <p class="brand">Undercut</p>
+        <div class="foot">
+          <p>By Anshuman Chavan, developed with an AI coding assistant.</p>
+          <p>
+            <a href="https://github.com/anshumann7773/f1-race-vision">Code and method on GitHub</a><br /><a
+              href="credits.html"
+              id="credits"
+              >Photo credits</a
+            >
+          </p>
+          <p>
+            Timing data from <a href="https://openf1.org">OpenF1</a> and
+            <a href="https://github.com/jolpica/jolpica-f1">Jolpica</a>,
+            <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. Not connected to Formula
+            1, the FIA or any team.
+          </p>
+        </div>
       </div>
-      <div id="game-strip" class="strip"></div>
-      <p id="radio" class="radio" aria-live="polite"></p>
-    </div>
-    <div class="box-now"><b id="box-title">Start on</b><div>
-      <button type="button" data-tyre="0" style="--t:var(--soft)">Soft</button><button type="button" data-tyre="1" style="--t:var(--medium)">Medium</button><button type="button" data-tyre="2" style="--t:var(--hard)">Hard</button></div>
-      <span id="box-note"></span></div>
-  </div>
-</section>
+    </footer>
 
-<section class="outcome band">
-  <div>
-    <h2 id="places-title">Where the car finishes</h2>
-    <div id="places"></div>
-    <p class="legend" id="places-legend"></p>
-  </div>
-  <div>
-    <h2 id="plans-title">Strategies worth trying</h2>
-    <div id="plans"><p class="empty">Racing about a dozen strategies against each other…</p></div>
-  </div>
-  <div class="tabs" role="group" aria-label="Look closer" data-tabs="outcome"><button type="button" aria-pressed="true">Lap by lap</button><button type="button" aria-pressed="false">When to stop</button><button type="button" aria-pressed="false">This circuit</button></div>
-  <div class="unfold">
-    <div class="heading"><h2>Lap by lap</h2><p class="lead" id="trace-text"></p></div>
-    <div id="trace"></div>
-    <p class="legend" id="trace-legend"></p>
-  </div>
-  <div class="unfold">
-    <div class="heading"><h2>When to stop</h2><p class="lead" id="map-text"></p></div>
-    <div class="switch light" role="group" aria-label="Number of stops"><button type="button" id="map-one" aria-pressed="true">One stop</button><button type="button" id="map-two" aria-pressed="false">Two stops</button></div>
-    <div id="map"></div>
-    <p class="legend" id="map-legend"></p>
-  </div>
-  <div class="unfold" id="circuit" hidden>
-    <div class="heading"><h2 id="circuit-title"></h2><p class="lead" id="circuit-text"></p></div>
-    <div class="pair">
-      <div><h3>Seconds lost per lap as tyres get older</h3><div id="wear"></div></div>
-      <div><h3>Compared with the other circuits</h3><div id="traits"></div></div>
-    </div>
-    <p class="plans-note">Learned from every race since 2023 that came before this one. These are race laps, in which drivers also save their tyres. A faster car means one percent faster and half a second behind. Press a dot to open that race.</p>
-  </div>
-</section>
-
-<section id="race" class="night">
-  <div class="band heading">
-    <h2 id="river-title">Who was going to win?</h2>
-    <p class="lead">The height of a colour is that driver’s chance of winning. It is worked out after every second lap, without knowing how the race ended. Click a moment to take over from there.</p>
-  </div>
-  <div class="band flow">
-    <div id="river"></div>
-    <div id="moment" class="moment" aria-live="off"></div>
-  </div>
-  <div class="band"><div class="tabs" role="group" aria-label="Look closer" data-tabs="race"><button type="button" aria-pressed="true">Before the start</button><button type="button" aria-pressed="false">Whose strategy worked</button></div></div>
-  <div class="band why" id="why" hidden>
-    <div class="heading"><h2 id="why-title"></h2><p class="lead" id="why-text"></p></div>
-    <div id="why-chart"></div>
-    <p class="legend" id="why-legend"></p>
-  </div>
-  <div class="band why" id="calls" hidden>
-    <div class="heading"><h2>Whose strategy worked?</h2><p class="lead" id="calls-text"></p></div>
-    <div id="calls-chart"></div>
-    <p class="legend">Every real strategy was raced 2,000 times with the safety cars that really came. Zero means as good as the strategies of the others, driven by the same car. Only drivers who finished on dry tyres are listed. Press a driver to choose them.</p>
-  </div>
-</section>
-
-<section id="undercut" class="night undercut">
-  <div class="band">
-    <div class="heading">
-      <h2>When does an undercut work?</h2>
-      <p class="lead">The car behind stops first. On new tyres it gains time while the car ahead is still out on old ones. Sooner or later that car answers with its own stop, and then one of them is in front.</p>
-    </div>
-    <p id="undercut-text" class="rewrite-text"></p>
-    <div class="duel">
-      <div class="duel-field">
-        <div id="undercut-chart"></div>
-        <p class="legend"><span class="round" style="--k:#eceae6">Got past</span><span class="round open">Did not</span><span class="round" id="undercut-key" style="--k:var(--glow)">In this race</span></p>
+    <dialog id="picker" class="picker" aria-labelledby="picker-title">
+      <div class="picker-head">
+        <h2 id="picker-title"></h2>
+        <button type="button" id="picker-close">Close</button>
       </div>
-      <div class="duel-panel">
-        <p class="duel-says"><strong id="duel-chance" aria-live="polite"></strong> chance to come out ahead</p>
-        <label><span>Gap to the car ahead <b id="duel-gap-says"></b></span><input type="range" id="duel-gap" min="0.1" max="5" step="0.1"></label>
-        <label><span>The car ahead answers <b id="duel-wait-says"></b></span><input type="range" id="duel-wait" min="1" max="10" step="1"></label>
-        <h3>The most similar real duels</h3>
-        <ul id="duel-like"></ul>
-        <p id="undercut-here"></p>
-      </div>
-    </div>
-    <p id="undercut-test" class="undercut-test"></p>
-  </div>
-</section>
-
-<section id="title" class="night title">
-  <div class="band">
-    <div class="heading">
-      <h2 id="title-title">The title fight</h2>
-      <p class="lead">Each line is a driver’s chance to become champion. After every race, the rest of the season is raced 20,000 times from there. Press a race to open it in the simulator.</p>
-    </div>
-    <div class="title-panel"><div id="title-chart"></div><div id="title-moment" class="moment" aria-live="off"></div></div>
-  </div>
-</section>
-
-<section id="rewrite" class="night title">
-  <div class="band">
-    <div class="heading">
-      <h2>Rewrite the season</h2>
-      <p class="lead">Press a result to change it: the other cars move up or down. Press a race to leave it out. Or count the points by older rules, which had no sprints.</p>
-    </div>
-    <p id="rewrite-text" class="rewrite-text" aria-live="polite"></p>
-    <div class="rewrite-tools">
-      <div class="switch" role="group" aria-label="Points rules" id="rewrite-rules"></div>
-      <div class="tools"><button type="button" id="rewrite-share">Copy link</button><button type="button" id="rewrite-reset">Back to the real season</button></div>
-    </div>
-    <div id="rewrite-table" class="rewrite-table"></div>
-    <button type="button" id="rewrite-all" class="plain"></button>
-    <div id="rewrite-pick" class="rewrite-pick" role="dialog" aria-label="Choose a place" hidden></div>
-  </div>
-</section>
-
-<section id="camera" class="camera band">
-  <div class="heading">
-    <h2>It knows a car when it sees one</h2>
-    <p class="lead">Open a photo or video, or point your camera at a track or a screen. The page finds the Formula 1 cars, names their teams and times them at a line. Your pictures never leave this device.</p>
-  </div>
-  <div class="viewer">
-    <div class="view" id="view">
-      <video id="film" playsinline muted hidden></video>
-      <canvas id="picture"></canvas>
-      <canvas id="marks"></canvas>
-      <div id="handles" hidden>
-        <button type="button" class="handle" aria-label="Upper end of the timing line. Arrow keys move it"></button>
-        <button type="button" class="handle" aria-label="Lower end of the timing line. Arrow keys move it"></button>
-      </div>
-      <p id="view-note" class="view-note" aria-live="polite" hidden></p>
-      <p id="view-credit" class="view-credit"></p>
-    </div>
-    <aside class="found" aria-label="What the camera sees">
-      <div class="view-tools">
-        <button type="button" id="use-camera" class="strong">Use my camera</button>
-        <label class="button">Open a photo or video<input type="file" id="open-file" accept="image/*,video/*"></label>
-        <button type="button" id="film-pause" hidden>Pause</button>
-      </div>
-      <div id="cars"><p class="empty">Choose a photo below. The first time, your browser loads the two networks, about 110 MB.</p></div>
-      <div id="passed" hidden>
-        <h3>Passed the line</h3>
-        <ol id="passings"></ol>
-        <label class="at-lap">If this is the order after lap <output id="at-lap-text"></output><input type="range" id="at-lap" min="1"></label>
-        <div id="order-chances"></div>
-      </div>
-      <form id="ask" class="ask" hidden>
-        <label for="question">Ask about this picture</label>
-        <div><input id="question" type="text" autocomplete="off" placeholder="Is the track wet?" maxlength="200"><button type="submit">Ask</button></div>
-        <button type="button" id="read-numbers">Read the car numbers</button>
-        <p id="reply" aria-live="polite">A small language model answers on your own device. The first time, it loads 715 MB.</p>
-      </form>
-    </aside>
-    <div id="samples" class="samples" aria-label="Sample photos"></div>
-    <p class="samples-note">The camera has learned from photos like these, so your own pictures are the fairer test.</p>
-  </div>
-</section>
-
-<section id="proof" class="proof band">
-  <div class="heading">
-    <h2>How good is it?</h2>
-    <p class="lead">Tested on past races only. For every race, the models had learned from the races before it and from nothing later.</p>
-  </div>
-  <div class="proofs folded" id="proofs"><div></div><div></div></div>
-  <button type="button" class="more" data-more="proofs">Show every test</button>
-</section>
-
-<section id="parts" class="parts band">
-  <div class="heading">
-    <h2>How it works</h2>
-    <p class="lead">Eight parts. They were trained beforehand, and the simulator, the camera and the language model run in your browser. There is no server behind this page.</p>
-  </div>
-  <table>
-    <thead><tr><th>Part</th><th>What it does</th><th>What it learned from</th></tr></thead>
-    <tbody>
-      <tr><th scope="row">Ranking model</th><td>Gives every driver a strength before the start and turns the strengths into chances of winning.</td><td>Grid, qualifying gaps, form, team and reliability in every earlier race</td></tr>
-      <tr><th scope="row">Tyre model</th><td>Knows how much time each tyre loses with every lap, at each circuit.</td><td>Every racing lap since 2023</td></tr>
-      <tr><th scope="row">Pit walls</th><td>A small neural network decides when the other teams stop, so they react to you and to safety cars.</td><td>When real teams stopped</td></tr>
-      <tr><th scope="row">Simulator</th><td>Drives lap by lap with traffic, overtaking, safety cars, slow stops and retirements, 2,500 times for each question.</td><td>How often each of these happens in real races</td></tr>
-      <tr><th scope="row">Undercut</th><td>Says how likely an early stop is to get you past the car ahead, also over the radio in the live race.</td><td>All 484 undercuts since 2023</td></tr>
-      <tr><th scope="row">Title fight</th><td>Races the rest of a season 20,000 times to see who becomes champion.</td><td>Form of drivers and teams since 2008, without starting grids, because nobody knows those yet</td></tr>
-      <tr><th scope="row">Camera</th><td>One network finds the cars, a second describes them, and a layer on top names the team. A tracker times each car.</td><td>Free photos of the 2026 cars from Wikimedia Commons</td></tr>
-      <tr><th scope="row">Language model</th><td>Answers questions about the picture and reads car numbers.</td><td>Qwen3.5 with 0.8 billion parameters, used unchanged</td></tr>
-    </tbody>
-  </table>
-</section>
-</main>
-
-<footer>
-  <div class="band">
-    <p class="brand">Undercut</p>
-    <div class="foot">
-      <p>By Anshuman Chavan, developed with an AI coding assistant.</p>
-      <p><a href="https://github.com/anshumann7773/f1-race-vision">Code and method on GitHub</a><br><a href="credits.html" id="credits">Photo credits</a></p>
-      <p>Timing data from <a href="https://openf1.org">OpenF1</a> and <a href="https://github.com/jolpica/jolpica-f1">Jolpica</a>, <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. Not connected to Formula 1, the FIA or any team.</p>
-    </div>
-  </div>
-</footer>
-
-<dialog id="picker" class="picker" aria-labelledby="picker-title">
-  <div class="picker-head"><h2 id="picker-title"></h2><button type="button" id="picker-close">Close</button></div>
-  <div id="picker-body"></div>
-</dialog>
-<div id="tip" class="tip" role="status" hidden></div>
-<script type="module" src="app.js"></script>
-</body>
+      <div id="picker-body"></div>
+    </dialog>
+    <div id="tip" class="tip" role="status" hidden></div>
+    <script type="module" src="app.js"></script>
+  </body>
 </html>

@@ -10,6 +10,7 @@ layer that has never seen any picture of that photographer, so no race and no ca
 Every photo is also used in damaged copies (vision/damage.py). Without them the camera named 93% of
 the teams in clear photos, but only 15% once the same cars looked like those in a video.
 """
+
 import base64
 import io
 import json
@@ -31,12 +32,29 @@ from vision.photos import CARS_2026
 ROOT = Path(__file__).parent.parent
 STREET = "https://huggingface.co/datasets/detection-datasets/coco/resolve/main/data/val-00000-of-00002-c4f2e391ee4aba11.parquet"
 DRIVERS = {  # Wikimedia's names -> the names in the results
-    "Charles Leclerc": "leclerc", "Lewis Hamilton": "hamilton", "Lando Norris": "norris", "Oscar Piastri": "piastri",
-    "Andrea Kimi Antonelli": "antonelli", "George Russell": "russell", "Max Verstappen": "max_verstappen",
-    "Isack Hadjar": "hadjar", "Liam Lawson": "lawson", "Yuki Tsunoda": "tsunoda", "Arvid Lindblad": "arvid_lindblad",
-    "Fernando Alonso": "alonso", "Lance Stroll": "stroll", "Pierre Gasly": "gasly", "Franco Colapinto": "colapinto",
-    "Alexander Albon": "albon", "Carlos Sainz, Jr.": "sainz", "Nico Hülkenberg": "hulkenberg", "Gabriel Bortoleto": "bortoleto",
-    "Esteban Ocon": "ocon", "Oliver Bearman": "bearman", "Sergio Pérez": "perez", "Valtteri Bottas": "bottas",
+    "Charles Leclerc": "leclerc",
+    "Lewis Hamilton": "hamilton",
+    "Lando Norris": "norris",
+    "Oscar Piastri": "piastri",
+    "Andrea Kimi Antonelli": "antonelli",
+    "George Russell": "russell",
+    "Max Verstappen": "max_verstappen",
+    "Isack Hadjar": "hadjar",
+    "Liam Lawson": "lawson",
+    "Yuki Tsunoda": "tsunoda",
+    "Arvid Lindblad": "arvid_lindblad",
+    "Fernando Alonso": "alonso",
+    "Lance Stroll": "stroll",
+    "Pierre Gasly": "gasly",
+    "Franco Colapinto": "colapinto",
+    "Alexander Albon": "albon",
+    "Carlos Sainz, Jr.": "sainz",
+    "Nico Hülkenberg": "hulkenberg",
+    "Gabriel Bortoleto": "bortoleto",
+    "Esteban Ocon": "ocon",
+    "Oliver Bearman": "bearman",
+    "Sergio Pérez": "perez",
+    "Valtteri Bottas": "bottas",
 }
 COPIES = 8  # damaged copies of each picture
 HOLD = 0.1  # how strongly the layer is held back from fitting single pictures
@@ -67,21 +85,29 @@ def describe(jobs: list) -> list:
         if box is None:
             out.append(None)
             continue
-        rng = np.random.default_rng(list(name.encode()))                  # the same damage in every run
-        cars = [crop(picture, box), *(damaged(picture, box, rng, **how) for how in TESTS.values()),
-                *(damaged(picture, box, rng, **by_chance(rng)) for _ in range(COPIES))]
+        rng = np.random.default_rng(list(name.encode()))  # the same damage in every run
+        cars = [
+            crop(picture, box),
+            *(damaged(picture, box, rng, **how) for how in TESTS.values()),
+            *(damaged(picture, box, rng, **by_chance(rng)) for _ in range(COPIES)),
+        ]
         both = np.array([features([car, car[:, ::-1]]) for car in cars])
-        out.append({"box": box, "clear": both[0], "tests": both[1:1 + len(TESTS)], "copies": both[1 + len(TESTS):]})
+        out.append({"box": box, "clear": both[0], "tests": both[1 : 1 + len(TESTS)], "copies": both[1 + len(TESTS) :]})
     return out
 
 
 def street_pictures(count: int = 240) -> list:
     """Everyday pictures with cars and motorcycles (COCO), as examples of what is no racing car."""
     import pyarrow.parquet as parquet
+
     pictures = []
     for part in parquet.ParquetFile(fetch(STREET, "street.parquet")).iter_batches(100, columns=["image", "objects"]):
         for row in part.to_pylist():
-            sizes = [(x2 - x1) * (y2 - y1) for (x1, y1, x2, y2), kind in zip(row["objects"]["bbox"], row["objects"]["category"]) if kind in (2, 3, 5, 7)]
+            sizes = [
+                (x2 - x1) * (y2 - y1)
+                for (x1, y1, x2, y2), kind in zip(row["objects"]["bbox"], row["objects"]["category"])
+                if kind in (2, 3, 5, 7)
+            ]
             if max(sizes, default=0) > 9000:
                 pictures.append(io.BytesIO(row["image"]["bytes"]))
             if len(pictures) == count:
@@ -138,7 +164,9 @@ def cross_check(learn, test, y, group) -> np.ndarray:
             continue
         model = layer(np.concatenate(learn[train]), np.repeat(y[train], learn.shape[1]))
         for k in range(test.shape[1]):
-            out[np.ix_(fold == f, [k], np.searchsorted(names, model.classes_))] = model.predict_proba(test[fold == f, k])[:, None]
+            out[np.ix_(fold == f, [k], np.searchsorted(names, model.classes_))] = model.predict_proba(
+                test[fold == f, k]
+            )[:, None]
     return out
 
 
@@ -146,14 +174,18 @@ def export(model) -> dict:
     w, b = model.coef_, model.intercept_
     if len(w) == 1:  # with two classes scikit-learn keeps only one row
         w, b = np.vstack([-w / 2, w / 2]), np.array([-b[0] / 2, b[0] / 2])
-    return {"names": model.classes_.tolist(), "b": b.round(5).tolist(), "w": base64.b64encode(w.astype("<f4").tobytes()).decode()}
+    return {
+        "names": model.classes_.tolist(),
+        "b": b.round(5).tolist(),
+        "w": base64.b64encode(w.astype("<f4").tobytes()).decode(),
+    }
 
 
 def main():
     photos, found, street = all_descriptions()
     seen = [(p, f) for p, f in zip(photos, found) if f]
     cars, rows = np.arange(len(seen) + len(street)) < len(seen), [f for _, f in seen] + street
-    clear = np.array([f["clear"] for f in rows])                          # (pictures, as it is and mirrored, numbers)
+    clear = np.array([f["clear"] for f in rows])  # (pictures, as it is and mirrored, numbers)
     learn = np.array([np.concatenate([f["clear"], *f["copies"]]) for f in rows])
     test = np.array([np.concatenate([f["clear"][:1], f["tests"][:, 0]]) for f in rows])
     team = np.array([p["team"] for p, _ in seen] + ["other"] * len(street))
@@ -165,13 +197,27 @@ def main():
     guess = guesses[:, 0]
     wrong = Counter((t, g) for t, g in zip(team, guess) if t != g)
     right = lambda g: float((g == team)[cars].mean())
-    out = {"photos": len(photos), "car_found": len(seen), "photographers": len({plain(p["author"]) for p, _ in seen}),
-           "team_right": right(guess), "street_called_racing": float((guess != "other")[~cars].mean()),
-           "per_team": {t: {"photos": int((team == t).sum()), "right": float((guess == team)[team == t].mean())} for t in names},
-           "mix_ups": [[*k, n] for k, n in wrong.most_common(12)],
-           "damaged": {how: {"right": right(guesses[:, k]), "learned_from_clear_photos_only": right(before[:, k]),
-                             "street_called_racing": float((guesses[:, k] != "other")[~cars].mean())} for k, how in enumerate(TESTS, 1)},
-           "clear_photos_only": right(before[:, 0]), "drivers": {}}
+    out = {
+        "photos": len(photos),
+        "car_found": len(seen),
+        "photographers": len({plain(p["author"]) for p, _ in seen}),
+        "team_right": right(guess),
+        "street_called_racing": float((guess != "other")[~cars].mean()),
+        "per_team": {
+            t: {"photos": int((team == t).sum()), "right": float((guess == team)[team == t].mean())} for t in names
+        },
+        "mix_ups": [[*k, n] for k, n in wrong.most_common(12)],
+        "damaged": {
+            how: {
+                "right": right(guesses[:, k]),
+                "learned_from_clear_photos_only": right(before[:, k]),
+                "street_called_racing": float((guesses[:, k] != "other")[~cars].mean()),
+            }
+            for k, how in enumerate(TESTS, 1)
+        },
+        "clear_photos_only": right(before[:, 0]),
+        "drivers": {},
+    }
 
     heads = {}
     for t in CARS_2026:
@@ -181,7 +227,11 @@ def main():
         # A mirrored car has a mirrored number, so mirrored pictures are left out here.
         x = clear[here][:, :1]
         named = np.unique(driver[here])[cross_check(x, x, driver[here], group[here])[:, 0].argmax(1)] == driver[here]
-        out["drivers"][t] = {"photos": int(here.sum()), "right": float(named.mean()), "most_common": max(Counter(driver[here]).values()) / int(here.sum())}
+        out["drivers"][t] = {
+            "photos": int(here.sum()),
+            "right": float(named.mean()),
+            "most_common": max(Counter(driver[here]).values()) / int(here.sum()),
+        }
         # With fewer photos a good result can be luck. Without a layer, the page calls both equally likely.
         if here.sum() >= 20 and out["drivers"][t]["right"] > out["drivers"][t]["most_common"] + 0.1:
             heads[t] = export(layer(x[:, 0], driver[here]))
@@ -190,8 +240,11 @@ def main():
 
     # The browser uses the same files. The 16-bit versions would be smaller, but they give wrong
     # numbers on Apple's graphics chips, without any error (checked in Chromium on a Mac).
-    camera = {"detector": FILES["detector"], "features": FILES["features"],
-              "heads": {"team": export(layer(np.concatenate(learn), np.repeat(team, learn.shape[1]))), "drivers": heads}}
+    camera = {
+        "detector": FILES["detector"],
+        "features": FILES["features"],
+        "heads": {"team": export(layer(np.concatenate(learn), np.repeat(team, learn.shape[1]))), "drivers": heads},
+    }
     (ROOT / "web" / "models").mkdir(exist_ok=True)
     (ROOT / "web" / "models" / "camera.json").write_text(json.dumps(camera))
     (ROOT / "results" / "camera.json").write_text(json.dumps(out, indent=1))

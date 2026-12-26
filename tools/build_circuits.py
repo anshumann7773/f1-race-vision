@@ -1,13 +1,14 @@
 """Writes web/data/circuits.json: what sets the circuits of a season apart, in four numbers each.
 
-    python tools/build_circuits.py        after tools/build_site.py
+python tools/build_circuits.py        after tools/build_site.py
 """
+
 import json
 import math
 from pathlib import Path
 
 DATA = Path(__file__).parent.parent / "web" / "data"
-LAPS = 15                                   # tyre wear is compared after this many laps
+LAPS = 15  # tyre wear is compared after this many laps
 
 
 def loss(curve, age):
@@ -17,7 +18,7 @@ def loss(curve, age):
 
 def facts(race: dict) -> dict:
     p, medium = race["passing"], race["tyres"]["MEDIUM"]
-    x = p["base"] + p["faster"] * 1.0 + p["gap"] * 0.5        # one percent faster, half a second behind
+    x = p["base"] + p["faster"] * 1.0 + p["gap"] * 0.5  # one percent faster, half a second behind
     quiet = (1 - race["neutral"]["sc"]["rate"]) ** race["total"]
     return {
         "pit": round(race["pit"]["green"], 1),

@@ -3,6 +3,7 @@
 Every driver gets a strength. The chance to win is exp(strength), divided by the sum over all
 drivers. The second place is then a new "win" among the drivers that are left, and so on.
 """
+
 import numpy as np
 from scipy.optimize import minimize
 

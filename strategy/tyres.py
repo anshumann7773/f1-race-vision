@@ -5,6 +5,7 @@ learned. The model is a ridge regression with layers: what holds everywhere, plu
 about a season, a track and a single race. Each layer is pulled towards zero, so a new track starts
 from the general behaviour, and laps driven during the race teach the model about that race.
 """
+
 import numpy as np
 import pandas as pd
 
@@ -22,8 +23,17 @@ def clean(laps: pd.DataFrame) -> pd.DataFrame:
     t = t.assign(close=(ahead < CLOSE).astype(float), ahead=ahead)
     t["total"] = t.groupby("race_id").lap.transform("max")
     wet = t.groupby("race_id").wet.transform("mean")
-    good = (t.compound.isin(DRY) & ~t.wet & (wet < 0.3) & (t.neutral == "") & ~t.pits & ~t.out
-            & (t.lap > 1) & t.time.notna() & t.age.notna())
+    good = (
+        t.compound.isin(DRY)
+        & ~t.wet
+        & (wet < 0.3)
+        & (t.neutral == "")
+        & ~t.pits
+        & ~t.out
+        & (t.lap > 1)
+        & t.time.notna()
+        & t.age.notna()
+    )
     # The lap after a safety car or an accident is no normal lap either.
     before = t.sort_values(["race_id", "driver", "lap"]).groupby(["race_id", "driver"]).neutral.shift(1).fillna("")
     t = t[good & (before.reindex(t.index) == "")]
@@ -40,10 +50,12 @@ class TyreModel:
         group = pd.factorize(t.race_id.astype(str) + t.driver)[0]
         # Every driver's own pace in this race is taken out first.
         count = np.bincount(group)
+
         def centre(a):
             total = np.zeros((len(count), a.shape[1]))
             np.add.at(total, group, a)
             return a - (total / count[:, None])[group]
+
         x, y = centre(x), centre(t[["y"]].values)[:, 0]
         weight = np.ones(len(y))
         for _ in range(4):  # laps with mistakes or traffic count less (Huber)
@@ -56,7 +68,7 @@ class TyreModel:
 
     def _design(self, t):
         age = t.age.values / 10
-        shapes = np.stack([np.ones(len(t)), age, age ** 2], 1)
+        shapes = np.stack([np.ones(len(t)), age, age**2], 1)
         columns, pull = [], []
         for layer, strength in LAYERS.items():
             values = [0] * len(t) if layer == "all" else t[layer]
@@ -78,11 +90,15 @@ class TyreModel:
 
     def curves(self, race_id=None, circuit=None, season=None) -> dict:
         """{compound: [new, age, age2]} plus the fuel and traffic effects, for the simulator."""
-        wanted, out, i = {"all": 0, "season": season, "circuit": circuit, "race_id": race_id}, {c: np.zeros(3) for c in DRY}, 0
+        wanted, out, i = (
+            {"all": 0, "season": season, "circuit": circuit, "race_id": race_id},
+            {c: np.zeros(3) for c in DRY},
+            0,
+        )
         for layer in LAYERS:
             for c in DRY:
                 for v in self.values[layer]:
                     if v == wanted[layer]:
-                        out[c] = out[c] + self.w[i:i + 3]
+                        out[c] = out[c] + self.w[i : i + 3]
                     i += 3
         return {**{c: v.tolist() for c, v in out.items()}, "fuel": float(self.w[i]), "traffic": float(self.w[i + 1])}

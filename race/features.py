@@ -1,12 +1,28 @@
 """Describes every driver before a race, using only what was known at that moment."""
+
 from collections import defaultdict
 
 import numpy as np
 import pandas as pd
 
-NAMES = ["grid_score", "front_row", "pole", "grid_vs_usual", "driver_form", "team_form", "team_best_grid",
-         "win_rate", "mate_gap", "driver_finishes", "team_finishes", "grid_x_track", "experience",
-         "qualifying", "driver_qualifying", "team_qualifying"]
+NAMES = [
+    "grid_score",
+    "front_row",
+    "pole",
+    "grid_vs_usual",
+    "driver_form",
+    "team_form",
+    "team_best_grid",
+    "win_rate",
+    "mate_gap",
+    "driver_finishes",
+    "team_finishes",
+    "grid_x_track",
+    "experience",
+    "qualifying",
+    "driver_qualifying",
+    "team_qualifying",
+]
 
 
 class Average:
@@ -62,7 +78,7 @@ def build(results: pd.DataFrame, half_life: float = 8, season_keep: float = 0.7)
     of_driver = (driver_form, driver_grid, wins, driver_gap)
 
     rows, season = [], None
-    for race_id, race in results.groupby("race_id", sort=True):
+    for _, race in results.groupby("race_id", sort=True):
         size = len(race)
         if race.season.iloc[0] != season:
             season = race.season.iloc[0]
@@ -74,13 +90,27 @@ def build(results: pd.DataFrame, half_life: float = 8, season_keep: float = 0.7)
         worst = gap.max() if gap.notna().any() else 3.0
         for r in race.itertuples():
             grid = score(r.grid, size)
-            rows.append((
-                r.Index, grid, r.grid <= 2, r.grid == 1, grid - driver_grid[r.driver].value,
-                driver_form[r.driver].value, team_form[r.team].value, team_grid[r.team].value,
-                wins[r.driver].value, mate_gap[r.driver].value, driver_finishes[r.driver].value,
-                team_finishes[r.team].value, grid * (track[circuit].value - 0.55),
-                np.log1p(starts[r.driver]) / 5, closeness(worst if np.isnan(gap[r.Index]) else gap[r.Index]),
-                closeness(driver_gap[r.driver].value), closeness(team_gap[r.team].value)))
+            rows.append(
+                (
+                    r.Index,
+                    grid,
+                    r.grid <= 2,
+                    r.grid == 1,
+                    grid - driver_grid[r.driver].value,
+                    driver_form[r.driver].value,
+                    team_form[r.team].value,
+                    team_grid[r.team].value,
+                    wins[r.driver].value,
+                    mate_gap[r.driver].value,
+                    driver_finishes[r.driver].value,
+                    team_finishes[r.team].value,
+                    grid * (track[circuit].value - 0.55),
+                    np.log1p(starts[r.driver]) / 5,
+                    closeness(worst if np.isnan(gap[r.Index]) else gap[r.Index]),
+                    closeness(driver_gap[r.driver].value),
+                    closeness(team_gap[r.team].value),
+                )
+            )
         for driver, value in zip(race.driver, gap):
             if not np.isnan(value):
                 driver_gap[driver].add(value)

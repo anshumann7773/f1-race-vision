@@ -1,8 +1,9 @@
 """Downloads tyres, pit stops, laps, flags and weather from OpenF1 (all races since 2023).
 
-    python -m race.openf1            about 30 minutes, because the service allows 30 requests a minute
-    python -m race.openf1 practice   the laps and tyres of every practice and sprint, more than an hour
+python -m race.openf1            about 30 minutes, because the service allows 30 requests a minute
+python -m race.openf1 practice   the laps and tyres of every practice and sprint, more than an hour
 """
+
 import gzip
 import json
 import sys
@@ -51,8 +52,7 @@ def sessions() -> list:
 
 def download(years=(2023, 2024, 2025, 2026)):
     FOLDER.mkdir(parents=True, exist_ok=True)
-    races = [s for year in years for s in ask("sessions", year=year, session_name="Race")
-             if not s.get("is_cancelled")]
+    races = [s for year in years for s in ask("sessions", year=year, session_name="Race") if not s.get("is_cancelled")]
     save(FOLDER / "sessions.json.gz", races)
     for number, race in enumerate(races, 1):
         for table in TABLES:
@@ -65,8 +65,12 @@ def download(years=(2023, 2024, 2025, 2026)):
 def download_practice(years=(2023, 2024, 2025, 2026)):
     """Everything on track before the race that can show how fast a car is over many laps."""
     names = ("Practice 1", "Practice 2", "Practice 3", "Sprint")
-    runs = [s for year in years for s in ask("sessions", year=year)
-            if s["session_name"] in names and not s.get("is_cancelled")]
+    runs = [
+        s
+        for year in years
+        for s in ask("sessions", year=year)
+        if s["session_name"] in names and not s.get("is_cancelled")
+    ]
     save(FOLDER / "practice.json.gz", runs)
     for number, run in enumerate(runs, 1):
         for table in ("laps", "stints"):

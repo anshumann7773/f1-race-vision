@@ -15,7 +15,8 @@ export function realEvents(laps) {
 }
 
 for (const file of process.argv.slice(2)) {
-  const { race, laps, plans } = JSON.parse(readFileSync(file)), quiet = { ...race.neutral };
+  const { race, laps, plans } = JSON.parse(readFileSync(file)),
+    quiet = { ...race.neutral };
   for (const kind of ["sc", "vsc"]) quiet[kind] = { ...quiet[kind], rate: 0 };
   const known = { ...race, neutral: quiet, events: realEvents(laps) };
   const took = race.drivers.map((d, i) => i).filter((i) => !race.drivers[i].retired && plans[i]?.stops.length);
@@ -23,6 +24,14 @@ for (const file of process.argv.slice(2)) {
   for (const i of took) {
     const others = took.filter((j) => j !== i).map((j) => place(i, plans[j], 200, 100 + j));
     const best = bestPlans(known, i, { runs: 250, keep: 12 })[0].plan;
-    console.log(JSON.stringify({ driver: race.drivers[i].code, team: race.drivers[i].teamName, best, real: place(i, plans[i], 2000, 21), others: others.reduce((a, b) => a + b, 0) / others.length }));
+    console.log(
+      JSON.stringify({
+        driver: race.drivers[i].code,
+        team: race.drivers[i].teamName,
+        best,
+        real: place(i, plans[i], 2000, 21),
+        others: others.reduce((a, b) => a + b, 0) / others.length,
+      }),
+    );
   }
 }

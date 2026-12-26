@@ -1,4 +1,5 @@
 """Qualifying times: how far each driver was behind the fastest, in percent of the lap time."""
+
 import json
 
 import numpy as np
@@ -17,20 +18,32 @@ def seconds(text) -> float:
 
 def load_times(results: pd.DataFrame) -> pd.DataFrame:
     """race_id, driver, q1, q2, q3 in seconds. NaN where a driver set no time."""
-    old, races, numbered = (pd.read_parquet(fetch(f"{LAPS}/{name}.parquet", f"{name}.parquet"))
-                            for name in ("qualifying", "races", "results"))
+    old, races, numbered = (
+        pd.read_parquet(fetch(f"{LAPS}/{name}.parquet", f"{name}.parquet"))
+        for name in ("qualifying", "races", "results")
+    )
     races = races[["raceId", "year", "round"]].astype(int).set_index("raceId")
     race_of = races.year * 100 + races["round"]
-    old = pd.DataFrame({"race_id": old.raceId.astype(int).map(race_of),
-                        "driver": old.driverId.astype(int).map(_driver_names(numbered, race_of, results)),
-                        **{q: old[q].map(seconds) for q in ("q1", "q2", "q3")}})
+    old = pd.DataFrame(
+        {
+            "race_id": old.raceId.astype(int).map(race_of),
+            "driver": old.driverId.astype(int).map(_driver_names(numbered, race_of, results)),
+            **{q: old[q].map(seconds) for q in ("q1", "q2", "q3")},
+        }
+    )
     path = DATA / "qualifying.json"
     new = json.loads(path.read_text()) if path.exists() else []
     have = set(old.race_id) | {r["race_id"] for r in new}
     for race_id in sorted(set(results.race_id[results.race_id > 202400]) - have):
         for race in ask(f"{race_id // 100}/{race_id % 100}/qualifying"):
-            new += [{"race_id": int(race_id), "driver": r["Driver"]["driverId"],
-                     **{q: r.get(q.upper()) for q in ("q1", "q2", "q3")}} for r in race["QualifyingResults"]]
+            new += [
+                {
+                    "race_id": int(race_id),
+                    "driver": r["Driver"]["driverId"],
+                    **{q: r.get(q.upper()) for q in ("q1", "q2", "q3")},
+                }
+                for r in race["QualifyingResults"]
+            ]
         path.write_text(json.dumps(new))
     new = pd.DataFrame(new)
     for q in ("q1", "q2", "q3"):

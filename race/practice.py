@@ -3,6 +3,7 @@
 Qualifying shows one fast lap. Teams also practise the race itself, with a full tank and many laps
 on the same tyres. Those laps are compared here, corrected for tyre, tyre age and session.
 """
+
 import gzip
 import json
 
@@ -27,15 +28,28 @@ def long_runs(session: dict, least: int = 5) -> pd.DataFrame:
     for s in stints:
         if not s.get("lap_start") or not s.get("lap_end"):
             continue
-        t = laps[(laps.driver_number == s["driver_number"]) & (laps.lap_number > s["lap_start"]) & (laps.lap_number < s["lap_end"])]
+        t = laps[
+            (laps.driver_number == s["driver_number"])
+            & (laps.lap_number > s["lap_start"])
+            & (laps.lap_number < s["lap_end"])
+        ]
         t = t[~t.is_pit_out_lap.astype(bool)]
         if len(t) < least:
             continue
         # A run over many laps is slower than one fast lap, and all its laps are much alike.
         quiet = t[t.lap_duration < 1.02 * t.lap_duration.median()]
         if len(quiet) >= least:
-            rows.append(pd.DataFrame({"number": s["driver_number"], "seconds": quiet.lap_duration, "tyre": s.get("compound") or "UNKNOWN",
-                                      "age": quiet.lap_number - s["lap_start"] + (s.get("tyre_age_at_start") or 0), "stint": s["stint_number"]}))
+            rows.append(
+                pd.DataFrame(
+                    {
+                        "number": s["driver_number"],
+                        "seconds": quiet.lap_duration,
+                        "tyre": s.get("compound") or "UNKNOWN",
+                        "age": quiet.lap_number - s["lap_start"] + (s.get("tyre_age_at_start") or 0),
+                        "stint": s["stint_number"],
+                    }
+                )
+            )
     if not rows:
         return pd.DataFrame()
     return pd.concat(rows).assign(session=session["session_name"])
@@ -51,16 +65,17 @@ def weekend_pace(runs: pd.DataFrame, ridge: float = 6.0) -> pd.Series:
     x = np.hstack([car, session, tyre, runs[["age"]].values / 10.0])
     pull = np.r_[np.full(car.shape[1], ridge), np.full(session.shape[1], 0.01), np.full(tyre.shape[1], 3.0), 0.1]
     weight = np.ones(len(y))
-    for _ in range(5):                                                # laps in traffic count less
+    for _ in range(5):  # laps in traffic count less
         w = np.linalg.solve((x * weight[:, None]).T @ x + np.diag(pull), (x * weight[:, None]).T @ y)
         off = np.abs(y - x @ w)
         weight = 1 / np.maximum(1, off / (1.5 * np.median(off) + 1e-9))
-    return pd.Series(w[:car.shape[1]], car.columns)
+    return pd.Series(w[: car.shape[1]], car.columns)
 
 
 def practice_pace(results: pd.DataFrame) -> pd.Series:
     """Percent slower than the average car, by (race_id, driver), for every weekend with data."""
     from strategy.laps import race_id_of
+
     runs = {}
     for s in practice_sessions():
         runs.setdefault(s["meeting_key"], []).append(s)

@@ -1,4 +1,5 @@
 """The shape of each circuit with its hills, from the position of one car during one clean lap (OpenF1)."""
+
 import json
 
 import numpy as np
@@ -14,10 +15,17 @@ def outline(session: int, points: int = 240, others: tuple = ()) -> list:
     path = FOLDER / f"{session}_shape.json"
     if path.exists():
         return json.loads(path.read_text())
-    laps = [l for l in load(session, "laps") if l["lap_duration"] and l["date_start"] and not l["is_pit_out_lap"] and l["lap_number"] > 2]
+    laps = [
+        l
+        for l in load(session, "laps")
+        if l["lap_duration"] and l["date_start"] and not l["is_pit_out_lap"] and l["lap_number"] > 2
+    ]
     for lap in sorted(laps, key=lambda l: l["lap_duration"])[:8]:
-        rows = ask("location", **{"session_key": session, "driver_number": lap["driver_number"],
-                                  "date>": lap["date_start"]}, **_until(lap))
+        rows = ask(
+            "location",
+            **{"session_key": session, "driver_number": lap["driver_number"], "date>": lap["date_start"]},
+            **_until(lap),
+        )
         path_driven = np.array([[r["x"], r["y"], r["z"]] for r in rows if r["x"] or r["y"]], float)
         if len(path_driven) > 200:
             break
@@ -27,7 +35,9 @@ def outline(session: int, points: int = 240, others: tuple = ()) -> list:
         path.write_text(json.dumps(outline(others[-1], points, others[:-1])))
         return json.loads(path.read_text())
     seconds = np.linspace(0, 1, len(path_driven))
-    closed = np.stack([np.interp(np.linspace(0, 1, points, endpoint=False), seconds, path_driven[:, i]) for i in (0, 1, 2)], 1)
+    closed = np.stack(
+        [np.interp(np.linspace(0, 1, points, endpoint=False), seconds, path_driven[:, i]) for i in (0, 1, 2)], 1
+    )
     # Join the end to the beginning without a step.
     fade = np.clip((np.arange(points) - points * 0.95) / (points * 0.05), 0, 1)[:, None]
     closed += fade * (closed[0] - closed[-1])
@@ -40,4 +50,5 @@ def outline(session: int, points: int = 240, others: tuple = ()) -> list:
 
 def _until(lap):
     from datetime import datetime, timedelta
+
     return {"date<": (datetime.fromisoformat(lap["date_start"]) + timedelta(seconds=lap["lap_duration"])).isoformat()}

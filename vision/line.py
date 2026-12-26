@@ -4,6 +4,7 @@ A line is drawn across the track in the picture. When the lower middle of a car 
 car's time is taken. A camera sees the team, but each team has two almost identical cars, so
 `Standings` works out which driver it was.
 """
+
 from collections import deque
 from dataclasses import dataclass
 from math import exp, log
@@ -14,8 +15,8 @@ from statistics import median
 class Passing:
     track: int
     team: str
-    sure: float   # chance that the team is right
-    time: float   # seconds since the start of the video
+    sure: float  # chance that the team is right
+    time: float  # seconds since the start of the video
 
 
 class TimingLine:
@@ -56,8 +57,9 @@ class TimingLine:
 @dataclass
 class Story:
     """One possible explanation of all passings of a team: which car made which."""
-    times: dict       # name -> time after each lap (None where the camera missed the car)
-    likely: float     # log chance
+
+    times: dict  # name -> time after each lap (None where the camera missed the car)
+    likely: float  # log chance
     last: str = None  # who made the newest passing
 
 
@@ -96,7 +98,7 @@ class Standings:
             self.unknown.append(passing)
             return None
         new.sort(key=lambda s: -s.likely)
-        self.teams[passing.team] = new[:self.stories]
+        self.teams[passing.team] = new[: self.stories]
         best = new[0]
         done = [t for t in best.times[best.last] if t is not None]
         if len(done) > 1 and best.times[best.last][-2] is not None:

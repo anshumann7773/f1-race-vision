@@ -1,4 +1,5 @@
 """Measures how good winning chances were, once the winner is known."""
+
 import numpy as np
 
 
@@ -19,12 +20,19 @@ def measure(chance, won, groups) -> dict:
     }
 
 
-def calibration_table(chance, won, edges=(0, .02, .05, .1, .2, .35, .5, .7, 1.0001)):
+def calibration_table(chance, won, edges=(0, 0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 0.7, 1.0001)):
     """Groups similar chances and compares them with how often those drivers won."""
     chance, won = np.asarray(chance), np.asarray(won, float)
     bin_of = np.digitize(chance, edges) - 1
-    return [{"said": float(chance[bin_of == b].mean()), "happened": float(won[bin_of == b].mean()),
-             "count": int((bin_of == b).sum())} for b in range(len(edges) - 1) if (bin_of == b).any()]
+    return [
+        {
+            "said": float(chance[bin_of == b].mean()),
+            "happened": float(won[bin_of == b].mean()),
+            "count": int((bin_of == b).sum()),
+        }
+        for b in range(len(edges) - 1)
+        if (bin_of == b).any()
+    ]
 
 
 def calibration_error(chance, won) -> float:

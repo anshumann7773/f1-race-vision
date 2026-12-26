@@ -1,4 +1,5 @@
 """Tests both predictors on races they have not seen and writes results/predictor.json."""
+
 import json
 from pathlib import Path
 
@@ -18,9 +19,11 @@ def against_pole(test):
     """The races in which the model's favourite was not on pole, and who won those."""
     favourite = test.loc[test.groupby("race_id").win.idxmax()]
     others = test[test.race_id.isin(favourite.race_id[favourite.grid != 1])]
-    return {"races": int(others.race_id.nunique()),
-            "favourite_won": int((favourite[favourite.grid != 1].finish == 1).sum()),
-            "pole_won": int(((others.grid == 1) & (others.finish == 1)).sum())}
+    return {
+        "races": int(others.race_id.nunique()),
+        "favourite_won": int((favourite[favourite.grid != 1].finish == 1).sum()),
+        "pole_won": int(((others.grid == 1) & (others.finish == 1)).sum()),
+    }
 
 
 def before_race(results):
@@ -29,13 +32,20 @@ def before_race(results):
     won, race = test.finish == 1, test.race_id
     grid = grid_baseline(results, TEST_FROM * 100).loc[test.index]
     seasons = {
-        int(year): {"model": measure(t.win, t.finish == 1, t.race_id),
-                    "grid": measure(grid.loc[t.index], t.finish == 1, t.race_id)}
-        for year, t in test.groupby("season")}
+        int(year): {
+            "model": measure(t.win, t.finish == 1, t.race_id),
+            "grid": measure(grid.loc[t.index], t.finish == 1, t.race_id),
+        }
+        for year, t in test.groupby("season")
+    }
     return predicted, {
-        "model": measure(test.win, won, race), "grid": measure(grid, won, race),
+        "model": measure(test.win, won, race),
+        "grid": measure(grid, won, race),
         "model_against_grid": compare(test.win, grid, won, race),
-        "calibration": calibration_table(test.win, won), "seasons": seasons, "against_pole": against_pole(test)}
+        "calibration": calibration_table(test.win, won),
+        "seasons": seasons,
+        "against_pole": against_pole(test),
+    }
 
 
 def log_loss_by_phase(chance, table, phases: int = 5):
@@ -43,8 +53,10 @@ def log_loss_by_phase(chance, table, phases: int = 5):
     won = (table.finish == 1).values
     rows = table[won].assign(loss=-np.log(np.clip(chance[won], 1e-6, 1)))
     rows["phase"] = rows.lap * phases // rows.total
-    return {"all": float(rows.groupby("race_id").loss.mean().mean()),
-            "phases": [float(x) for x in rows.groupby(["phase", "race_id"]).loss.mean().groupby("phase").mean()]}
+    return {
+        "all": float(rows.groupby("race_id").loss.mean().mean()),
+        "phases": [float(x) for x in rows.groupby(["phase", "race_id"]).loss.mean().groupby("phase").mean()],
+    }
 
 
 def during_race(results, predicted):
@@ -57,9 +69,11 @@ def during_race(results, predicted):
         "model, running order": LiveModel(ORDER).fit(train).chance(test),
         "model, running order and gaps": LiveModel(GAPS).fit(train).chance(test),
     }
-    return {"races": int(test.race_id.nunique()),
-            "log_loss": {name: log_loss_by_phase(c, test) for name, c in chances.items()},
-            "calibration": calibration_table(chances["model, running order"], test.finish == 1)}
+    return {
+        "races": int(test.race_id.nunique()),
+        "log_loss": {name: log_loss_by_phase(c, test) for name, c in chances.items()},
+        "calibration": calibration_table(chances["model, running order"], test.finish == 1),
+    }
 
 
 if __name__ == "__main__":

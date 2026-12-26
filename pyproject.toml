@@ -1,0 +1,7 @@
+[tool.ruff]
+line-length = 120
+extend-exclude = ["data"]
+
+[tool.ruff.lint]
+select = ["E", "F", "B", "I"]
+ignore = ["B905", "E402", "E731", "E741"]

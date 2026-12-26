@@ -5,6 +5,7 @@
 The ranking model adds up its features, so its opinion can be taken apart exactly. Every number is
 how much one group of features moves a driver's strength away from the average driver of that race.
 """
+
 import json
 import sys
 from concurrent.futures import ProcessPoolExecutor

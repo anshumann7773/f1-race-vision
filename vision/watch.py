@@ -6,6 +6,7 @@
 Prints every passing with the driver and the gap, and at the end the running order. --save out.mp4 also writes the video with the names on the cars. The web page does
 the same without installing anything; this program is for long videos.
 """
+
 import argparse
 import base64
 import json
@@ -82,7 +83,16 @@ def draw(frame, named, line):
     for t, team, sure in named:
         x1, y1, x2, y2 = map(int, t.box)
         cv2.rectangle(frame, (x1, y1), (x2, y2), (242, 244, 245), 2)
-        cv2.putText(frame, f"{team} {sure:.0%}", (x1, max(18, y1 - 8)), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (242, 244, 245), 2, cv2.LINE_AA)
+        cv2.putText(
+            frame,
+            f"{team} {sure:.0%}",
+            (x1, max(18, y1 - 8)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.6,
+            (242, 244, 245),
+            2,
+            cv2.LINE_AA,
+        )
     return frame
 
 
@@ -114,10 +124,17 @@ def main():
         fine, frame = video.read()
         if not fine:
             break
-        time = video.get(cv2.CAP_PROP_POS_MSEC) / 1000 if not args.source.isdigit() else cv2.getTickCount() / cv2.getTickFrequency()
+        time = (
+            video.get(cv2.CAP_PROP_POS_MSEC) / 1000
+            if not args.source.isdigit()
+            else cv2.getTickCount() / cv2.getTickFrequency()
+        )
         named, passed = watcher.see(Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)), time)
         for driver, team, when in passed:
-            print(f"{when:8.2f} s  {driver or '?':18} {team:14} {f'+{when - last:.2f} s' if last is not None else ''}", flush=True)
+            print(
+                f"{when:8.2f} s  {driver or '?':18} {team:14} {f'+{when - last:.2f} s' if last is not None else ''}",
+                flush=True,
+            )
             last = when
         if out:
             out.write(draw(frame, named, line))

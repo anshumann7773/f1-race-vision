@@ -1,4 +1,5 @@
 """Brings the raw OpenF1 tables of a race into one table: one row per driver and lap."""
+
 import numpy as np
 import pandas as pd
 
@@ -6,13 +7,33 @@ from race.openf1 import FOLDER, load, sessions
 
 DRY = ["SOFT", "MEDIUM", "HARD"]
 CIRCUITS = {  # OpenF1's short names -> the names used in the results
-    "Sakhir": "bahrain", "Jeddah": "jeddah", "Melbourne": "albert_park", "Baku": "baku", "Miami": "miami",
-    "Monte Carlo": "monaco", "Catalunya": "catalunya", "Montreal": "villeneuve", "Spielberg": "red_bull_ring",
-    "Silverstone": "silverstone", "Hungaroring": "hungaroring", "Spa-Francorchamps": "spa",
-    "Zandvoort": "zandvoort", "Monza": "monza", "Singapore": "marina_bay", "Suzuka": "suzuka",
-    "Lusail": "losail", "Austin": "americas", "Mexico City": "rodriguez", "Interlagos": "interlagos",
-    "Las Vegas": "vegas", "Yas Marina Circuit": "yas_marina", "Shanghai": "shanghai", "Imola": "imola",
-    "Madring": "madring", "Madrid": "madring", "Sepang": "sepang",
+    "Sakhir": "bahrain",
+    "Jeddah": "jeddah",
+    "Melbourne": "albert_park",
+    "Baku": "baku",
+    "Miami": "miami",
+    "Monte Carlo": "monaco",
+    "Catalunya": "catalunya",
+    "Montreal": "villeneuve",
+    "Spielberg": "red_bull_ring",
+    "Silverstone": "silverstone",
+    "Hungaroring": "hungaroring",
+    "Spa-Francorchamps": "spa",
+    "Zandvoort": "zandvoort",
+    "Monza": "monza",
+    "Singapore": "marina_bay",
+    "Suzuka": "suzuka",
+    "Lusail": "losail",
+    "Austin": "americas",
+    "Mexico City": "rodriguez",
+    "Interlagos": "interlagos",
+    "Las Vegas": "vegas",
+    "Yas Marina Circuit": "yas_marina",
+    "Shanghai": "shanghai",
+    "Imola": "imola",
+    "Madring": "madring",
+    "Madrid": "madring",
+    "Sepang": "sepang",
 }
 
 
@@ -73,8 +94,29 @@ def race_laps(session: dict, results: pd.DataFrame) -> pd.DataFrame:
     laps = laps.merge(race[["code", "driver", "team", "grid", "finish", "race_id", "season", "circuit"]], on="code")
     laps = laps.rename(columns={"lap_number": "lap"}).sort_values(["lap", "end"])
     laps["position"] = laps.groupby("lap").end.rank(method="first")
-    keep = ["race_id", "season", "circuit", "driver", "code", "team", "grid", "finish", "lap", "time", "begin",
-            "end", "position", "compound", "age", "stint", "pits", "out", "neutral", "wet", "track_temp"]
+    keep = [
+        "race_id",
+        "season",
+        "circuit",
+        "driver",
+        "code",
+        "team",
+        "grid",
+        "finish",
+        "lap",
+        "time",
+        "begin",
+        "end",
+        "position",
+        "compound",
+        "age",
+        "stint",
+        "pits",
+        "out",
+        "neutral",
+        "wet",
+        "track_temp",
+    ]
     return laps.reindex(columns=keep).reset_index(drop=True)
 
 
@@ -90,8 +132,13 @@ def _neutral(key, laps, zero):
             new = "SC"
         elif m["flag"] == "RED":
             new = "RED"
-        ends = ("SAFETY CAR IN THIS LAP" in text or "SAFETY CAR ENDING" in text or "VSC ENDING" in text
-                or (m["flag"] in ("GREEN", "CLEAR") and m["scope"] == "Track") or "RESUME" in text)
+        ends = (
+            "SAFETY CAR IN THIS LAP" in text
+            or "SAFETY CAR ENDING" in text
+            or "VSC ENDING" in text
+            or (m["flag"] in ("GREEN", "CLEAR") and m["scope"] == "Track")
+            or "RESUME" in text
+        )
         if state and (new or ends):
             periods.append((*state, at))
             state = None
@@ -117,5 +164,6 @@ def race_id_of(session: dict, results: pd.DataFrame) -> int:
 
 
 def all_laps(results: pd.DataFrame) -> pd.DataFrame:
+    """Miami 2025 drops out here: OpenF1 lost its first half, so nothing says when the race began."""
     done = [s for s in sessions() if complete(s["session_key"])]
     return pd.concat([race_laps(s, results) for s in done], ignore_index=True)

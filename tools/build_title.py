@@ -1,7 +1,8 @@
 """Writes the title fight of the seasons on the website into web/data/title.json.
 
-    python tools/build_title.py        after tools/build_site.py
+python tools/build_title.py        after tools/build_site.py
 """
+
 import json
 import sys
 from pathlib import Path
@@ -12,8 +13,19 @@ from race.features import build
 from race.title import season_chances, sprint_points
 from tools.build_site import OUT, tables
 
-SHORT = {"Austrian": "AUT", "British": "GBR", "Dutch": "NED", "United": "USA", "São": "BRA", "Las": "LVG", "Japanese": "JPN",
-         "Chinese": "CHN", "Saudi": "KSA", "Spanish": "ESP", "Singapore": "SGP"}
+SHORT = {
+    "Austrian": "AUT",
+    "British": "GBR",
+    "Dutch": "NED",
+    "United": "USA",
+    "São": "BRA",
+    "Las": "LVG",
+    "Japanese": "JPN",
+    "Chinese": "CHN",
+    "Saudi": "KSA",
+    "Spanish": "ESP",
+    "Singapore": "SGP",
+}
 
 
 def people(season: int) -> dict:
@@ -35,10 +47,18 @@ if __name__ == "__main__":
         drivers = sorted((d for d in last if d in known), key=lambda d: -last[d])
         out[season] = {
             "drivers": [known[d] for d in drivers],
-            "moments": [{"race": m["race_id"], "short": m["race_id"] and SHORT.get(names[m["race_id"]].split()[0], names[m["race_id"]][:3].upper()),
-                         "name": m["race_id"] and names[m["race_id"]],
-                         "points": [int(m["points"][d]) for d in drivers], "chance": [round(float(m["chance"][d]), 4) for d in drivers]}
-                        for m in moments]}
+            "moments": [
+                {
+                    "race": m["race_id"],
+                    "short": m["race_id"]
+                    and SHORT.get(names[m["race_id"]].split()[0], names[m["race_id"]][:3].upper()),
+                    "name": m["race_id"] and names[m["race_id"]],
+                    "points": [int(m["points"][d]) for d in drivers],
+                    "chance": [round(float(m["chance"][d]), 4) for d in drivers],
+                }
+                for m in moments
+            ],
+        }
     (OUT / "title.json").write_text(json.dumps(out, separators=(",", ":"), ensure_ascii=False))
     for season, s in out.items():
         for m in s["moments"]:

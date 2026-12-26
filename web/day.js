@@ -17,7 +17,10 @@ export function raceOf(date, races) {
 
 // Somebody from the places 3 to 14: a win is possible, but not a gift.
 export function driverOf(date, drivers) {
-  const able = drivers.map((d, i) => [d.grid, i]).filter(([g]) => g >= 3 && g <= 14).sort((a, b) => a[0] - b[0]);
+  const able = drivers
+    .map((d, i) => [d.grid, i])
+    .filter(([g]) => g >= 3 && g <= 14)
+    .sort((a, b) => a[0] - b[0]);
   return able[numberFrom(`driver ${date}`) % able.length][1];
 }
 
@@ -29,5 +32,17 @@ export function keep(kept, date, place, better) {
   const before = today(new Date(Date.parse(`${date}T00:00:00Z`) - 864e5));
   return { date, place, better, row: kept?.date === before ? kept.row + 1 : 1 };
 }
-export const load = () => { try { return JSON.parse(localStorage.getItem("undercut-day")); } catch { return null; } };
-export const save = (kept) => { try { localStorage.setItem("undercut-day", JSON.stringify(kept)); } catch { /* private window */ } };
+export const load = () => {
+  try {
+    return JSON.parse(localStorage.getItem("undercut-day"));
+  } catch {
+    return null;
+  }
+};
+export const save = (kept) => {
+  try {
+    localStorage.setItem("undercut-day", JSON.stringify(kept));
+  } catch {
+    /* private window */
+  }
+};

@@ -3,6 +3,7 @@
 Replays the official lap times of 2022 to 2024 as if a camera at the finish line had seen every car
 and always recognised its team, but the driver only sometimes.
 """
+
 import json
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -27,8 +28,11 @@ def replay(race, laps, cue=0.5, miss=0.0, seed=0):
     for r in laps.sort_values("elapsed").itertuples():
         if rng.random() < miss:
             continue
-        seen = {n: cue if (n == r.driver) == right else 1 - cue
-                for right in [rng.random() < cue] for n in mates[team[r.driver]]}
+        seen = {
+            n: cue if (n == r.driver) == right else 1 - cue
+            for right in [rng.random() < cue]
+            for n in mates[team[r.driver]]
+        }
         table.add(Passing(0, team[r.driver], 1, r.elapsed), seen)
         truth[team[r.driver], r.elapsed] = r.driver
     given = {(team[n], t): n for n, times in table.times.items() for t in times if t is not None}
@@ -38,10 +42,17 @@ def replay(race, laps, cue=0.5, miss=0.0, seed=0):
 def run(job):
     cue, miss = job
     results = load_results(2022)
-    share = np.array([replay(results[results.race_id == i], g, cue, miss)
-                      for i, g in load_laps(results).groupby("race_id")])
-    return {"cue": cue, "missed": miss, "races": len(share), "mean": float(share.mean()),
-            "median": float(np.median(share)), "worst": float(share.min())}
+    share = np.array(
+        [replay(results[results.race_id == i], g, cue, miss) for i, g in load_laps(results).groupby("race_id")]
+    )
+    return {
+        "cue": cue,
+        "missed": miss,
+        "races": len(share),
+        "mean": float(share.mean()),
+        "median": float(np.median(share)),
+        "worst": float(share.min()),
+    }
 
 
 if __name__ == "__main__":

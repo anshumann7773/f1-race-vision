@@ -3,6 +3,7 @@
 The order can come from the timing data or from the camera. The gaps in seconds help but may be
 missing, so there are two models: one with gaps and one that knows the order only.
 """
+
 import numpy as np
 import pandas as pd
 
@@ -34,8 +35,9 @@ def describe(before, place, gap, lap, total, columns) -> np.ndarray:
         "gap": np.log1p(np.clip(gap, 0, 120)),
         "gap_per_lap": np.clip(np.clip(gap, 0, 120) / (total - lap), 0, 5),
     }
-    return np.stack([np.asarray(facts[c], float) * m for c in columns
-                     for m in (np.ones_like(left), left, left ** 2)], axis=1)
+    return np.stack(
+        [np.asarray(facts[c], float) * m for c in columns for m in (np.ones_like(left), left, left**2)], axis=1
+    )
 
 
 class LiveModel:
@@ -43,8 +45,7 @@ class LiveModel:
         self.columns, self.model = columns, RankingModel(places=1, ridge=ridge)
 
     def _describe(self, t):
-        return describe(t.win.values, t.place.values, t.gap.values, t.lap.values, t.total.values,
-                        self.columns)
+        return describe(t.win.values, t.place.values, t.gap.values, t.lap.values, t.total.values, self.columns)
 
     def fit(self, table: pd.DataFrame, every: int = 3):
         """The laps of one race are much alike, so a third of them is enough to learn from."""
@@ -64,8 +65,10 @@ class LiveModel:
 
 def leader_baseline(train: pd.DataFrame, test: pd.DataFrame, parts: int = 10) -> np.ndarray:
     """How often each place at this point of the race became the winner in the past."""
+
     def phase(t):
         return (t.lap * parts // t.total).values
+
     wins = np.full((parts, 60), 0.3)
     np.add.at(wins, (phase(train), train.place.values), (train.finish == 1).values)
     chance = wins[phase(test), test.place.values]
