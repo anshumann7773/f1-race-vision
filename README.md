@@ -16,33 +16,16 @@ A safety car on lap 14 ruins the real strategy: Hamilton's chance of winning fal
 
 The circuits are drawn in 3D with their real rises and falls (2.4 times higher than in reality, so that you can see them). The land between is filled in from the heights of the road. You can also ride along behind your driver.
 
-**Show me how**, beside the simulator, works the controls for you in about a minute.
+## What you can do
 
-**The car**
+- **Take the car apart:** blow smoke over it, flatten its wings, look under the floor, brake until the discs glow, and draw your own shape (or your name) into a live wind tunnel.
+- **Change a real race:** drag pit stops, change tyres, send out a safety car, or let it look for the best strategy. A link leads back to exactly the race you set up.
+- **Race it live:** you are the pit wall and decide when to stop. A friend can get the same race with the same luck.
+- **See when an undercut works:** all 484 real ones since 2023, with a chance for any duel you set up.
+- **Follow the season:** each driver's chance of becoming champion after every race, and a table in which you can change any result. In 2025, one better result in any of 16 races would have made Verstappen champion.
+- **Point a camera at it:** it finds the cars in a photo, a video or your webcam, names the teams and times them at a line. A small vision-language model answers questions about the picture on your own device.
 
-- **Part by part:** hold smoke into the wind, flatten the wings, look under the floor, brake from 320 to 80 km/h until the discs glow, spend the battery, wear out the tyres and follow another car.
-- **Wind tunnel:** draw any shape, or your name, and a flow simulation on the graphics chip shows the air around it, with drag and downforce.
-- **The undercut in slow motion:** choose the gap and how soon the rival answers. The seconds come from the tyre model of the chosen circuit.
-
-**The race**
-
-- **Strategy:** drag pit stops, change tyres, send out a safety car, start from another place, or let it look for the best strategy. You can also take over in the middle of a race, with the real gaps and tyres of that lap. A link leads back to exactly the race you set up.
-- **Race it live:** you are the pit wall and decide when to stop and for which tyres. A link challenges a friend to the same race with the same luck, and one race a day is the same for everybody.
-- **When to stop:** a map of one or two stops for every order of tyres and laps all through the race, each raced 240 times. It shows how wide the window for a stop is.
-- **When an undercut works:** all 484 real ones since 2023, by the gap and by how soon the car ahead answered, with a chance for any duel you set up.
-- **Afterwards:** how each driver's chance of winning changed lap by lap, what spoke for or against a driver before the start, and what every real strategy was worth.
-
-**The season**
-
-- **Title fight:** each driver's chance of becoming champion after every race.
-- **Rewrite the season:** change any result, leave out a race or count by older points rules, and see who becomes champion. In 2025, one better result in any of 16 races would have made Verstappen champion.
-
-**The camera**
-
-- **Teams and times:** finds the cars in a photo, a video or your webcam, names the teams and times them at a line. The running order goes into the winning chances.
-- **Questions:** a small vision-language model answers questions about the picture and reads car numbers, on your own device.
-
-The simulator has every race of 2025 and 2026 except Miami 2025, because OpenF1 only has the second half of that race.
+The simulator has every race of 2025 and 2026 except Miami 2025, because OpenF1 only has the second half of that race. **Show me how**, beside the simulator, works the controls for you in about a minute.
 
 ![The camera names two Aston Martins and a Haas](docs/camera.jpg)
 
@@ -52,58 +35,17 @@ Photo: [Steffen Prößdorf](https://commons.wikimedia.org/wiki/File:2026-08-23_M
 
 Every race was predicted by models that had learned only from earlier races. The error is the log loss: 0 is perfect, and being sure of the wrong winner costs the most.
 
-| Before the start, 93 races since 2023 | Error | Favourite won |
+| Test | Undercut | Simple rule |
 |---|---:|---:|
-| Ranking model | **1.13** | 58% |
-| Chances by starting place | 1.39 | 60% |
+| Winner before the start, 93 races since 2023, error | **1.13** | 1.39 (chances by starting place) |
+| Favourite won, same races | 58% | **60%** (pole position) |
+| Winner during the race, 70 races, error | **0.72** | 0.78 (running order only) |
+| Finishing place wrong by, 70 races | **2.03** | 2.26 (starting place) |
+| Undercut worked or not, 334 duels, right | **75%** | 52% (always the usual share) |
+| Later champion, after every race since 2023, error | **0.51** | 0.57 (points only) |
+| Team in a photo, by a photographer it never saw, 122 photos | **96%** | |
 
-The model does not pick more winners than "pole position wins". It knows better how sure to be. In 61 of the 93 races its favourite was on pole anyway. In the other 32, the favourite won 10 and pole won 12, which is too close to call. Most of the gain comes from 2023 and 2024. The settings of the model were checked again on 2014 to 2022 with 16 other choices, and none was clearly better.
-
-The long runs from practice and the sprints were tested as an extra hint, corrected for tyre, tyre age and session ([race/practice.py](race/practice.py)). On 81 races the error went from 1.21 to 1.20 and the favourite won 53% instead of 54%. That can be luck (95% range of the gain: -0.02 to 0.03), so practice is not part of the model.
-
-| During the race, 70 races since 2024 | Error |
-|---|---:|
-| Chances from before the start | 1.24 |
-| Running order only, which a camera can see | 0.78 |
-| Order and gaps | 0.77 |
-| Simulator | 0.79 |
-| Simulator and model together | **0.72** |
-
-| Strategy, 70 races since 2024 | Undercut | Simple rule |
-|---|---:|---:|
-| Finishing place wrong by (average) | 2.03 | 2.26 (starting place) |
-| Number of pit stops right | 52% | 43% (always the usual number) |
-| Lap time on worn tyres wrong by | 0.88% | 0.92% (no wear) |
-
-Does the simulator know a good strategy when it sees one? For 709 strategies in 41 dry races, every place it says a strategy was worth came with half a place in the real result (0.53, 95% range 0.26 to 0.81). Part of that may be drivers who had to stop because of damage. Whether some teams choose better than others stays open. In 2025 the teams were no further apart than with shuffled names. In 2026 they were (this happens by luck in 0.4% of the shuffles), with Mercedes in front, but one season out of two is not enough for a ranking.
-
-| Undercuts, 334 duels in 58 races it had not seen | Error | Right |
-|---|---:|---:|
-| Gap and laps until the answer | **0.52** | 75% |
-| Gap alone | 0.59 | 71% |
-| Always the usual share | 0.70 | 52% |
-
-The undercut model ([strategy/undercut.py](strategy/undercut.py)) is a logistic regression with three numbers. Tyre age, tyre kind, the circuit and a boosted forest were tried too, and none was clearly better. The laps until the answer are only known afterwards, so the page lets you choose them. The duels also check the simulator, which never learned from them: when the answer came on the next lap, 26% of its undercuts worked and 24% of the real ones. After two or three laps it was 43% against 46%, but after four to ten laps only 57% against 69%. Two possible reasons were tested on real laps and turned out wrong: easier overtaking in the simulator matched the real passes better but not the undercuts, and real teams don't visibly wait for a lap on which they rejoin on a free piece of track.
-
-| Title, after every race of 2023 to 2026 | Undercut | Points only |
-|---|---:|---:|
-| Error | **0.51** | 0.57 |
-| Favourite was the later champion | 83% | 81% |
-
-Four seasons are few, and they differ. In 2025 the model saw the champion long before the points did (78% against 35%). In 2026 it was the other way round (55% against 91%): it took a while to trust Antonelli.
-
-| Camera, 122 photos of 2026 cars | Result |
-|---|---:|
-| Right team, by a photographer it never saw | 96% |
-| The same photos made small, blurred, dark and compressed, like in a video | 75% |
-| Everyday pictures of cars taken for a racing car | 2 of 167 |
-| Driver named by the car number, 84 photos | 15 right, 0 wrong, 69 not readable |
-
-There are only 8 to 13 photos per team, so take the 96% as a first estimate. Small cars in the background are harder: where the page is less than half sure, it puts a question mark behind the name. It does not recognise drivers by their looks: with so few photos it only guessed. The car number helps when it is large enough to read. Otherwise the page shows both drivers of the team.
-
-In a video, cars are small and smeared by their speed. A camera that had learned only from clear photos got 93% of those right, but only 15% of the damaged copies. So it now also learns from eight damaged copies of each photo ([vision/damage.py](vision/damage.py)). The price: of the everyday cars, damaged in the same way, it takes 4% for a racing car, and 15% when they are only 35 pixels wide.
-
-For the winner alone, the simulator before the start is about as good as chances by starting place (1.32 against 1.34, a difference that could be luck). Nobody can test what would have happened with another strategy, so read those results as the model's opinion.
+The model does not pick more winners than "pole position wins". It knows better how sure to be. The 96% is a first estimate, because there are only 8 to 13 photos per team. What didn't work, the ranges and the camera tests in detail are in [docs/results.md](docs/results.md).
 
 ## How it works
 
@@ -124,10 +66,6 @@ The race:
 6. **Camera** ([vision/](vision), [web/vision.js](web/vision.js)): one network finds the cars (D-FINE), a second one describes each car (SigLIP 2), and a small layer trained on free photos turns the description into a team. A tracker follows each car and takes its time at a line. The two cars of a team look almost the same, so it keeps several possible stories and lets later laps decide. Replaying 68 real races, 88% of the passings get the right driver even if the picture alone is right only 60% of the time.
 7. **Language model** ([web/ask.js](web/ask.js)): Qwen3.5 with 0.8 billion parameters. It does not know the cars of 2026, so the teams found by the camera are written into the question.
 
-How safety cars behave was measured on real races, too. On the lap a safety car comes out, the field does not close up yet: on 22 occasions the cars far behind only began to catch up on the next lap, by about a third of a lap each time. A stop then costs 57% of its usual time (62% behind a virtual safety car), so there are two cheap laps to stop on, not one.
-
-Three lessons from building the camera. Describing the cars with a network trained on captions (SigLIP 2) instead of pictures alone (DINOv2) lifted the right teams from 50% to about 80% with the same photos. And the smaller 16-bit versions of both networks gave wrong numbers on Apple's graphics chips, without any error, so the page uses versions that were checked against the processor. A third one: browsers skip parts of a video when its speed changes, so the page moves through a video picture by picture.
-
 ## Try it
 
 The website needs no installation, only a local web server:
@@ -136,35 +74,15 @@ The website needs no installation, only a local web server:
 python -m http.server --directory web
 ```
 
-Then open http://localhost:8000. To repeat the tests (Python 3.11 or newer, and Node 20 or newer):
+Then open http://localhost:8000. For the tests (Python 3.11 or newer, and Node 20 or newer):
 
 ```
 pip install -r requirements.txt
-python -m pytest                    # a few seconds
-python evaluate.py                  # the ranking model, under a minute
-python -m race.openf1               # downloads tyres and laps, about 35 minutes
-python evaluate_strategy.py         # the simulator, about 4 minutes
-python evaluate_undercut.py         # the undercut, about 15 seconds
-python evaluate_title.py            # the title fight, about a minute
-python -m race.openf1 practice      # practice laps, only for the next test, more than an hour
-python evaluate_practice.py         # does practice help? under a minute
-python tools/build_site.py 2026     # the data of the website
-python tools/build_why.py           # the reasons behind the chances
-python tools/build_title.py         # the title fight
-python tools/build_season.py        # all results, for rewriting the season
-python tools/build_circuits.py      # what sets the circuits apart
-python tools/build_calls.py         # what every real strategy was worth, about 20 minutes
-python tools/build_undercut.py      # every undercut since 2023
-python tools/build_proof.py         # the test results the website shows
-node tools/car_triangles.mjs data/air   # the 3D car as triangles, needs Playwright and the local server on port 8123
-python tools/air.py data/air        # the air around the car, needs numba, about an hour
-node tools/side_view.mjs            # the two cars of the slow-motion undercut
-python -m vision.photos             # free photos from Wikimedia Commons, slow because downloads are limited
-python -m vision.learn              # teaches the camera the teams, about ten minutes
-python tools/build_samples.py       # the sample photos and the page with their credits
-python tools/check_standings.py     # can the camera tell team mates apart over a race?
-python -m vision.watch race.mp4     # the camera without the browser
+python -m pytest        # a few seconds
+python evaluate.py      # the ranking model on past races, under a minute
 ```
+
+Everything else, from downloading the laps to training the camera, is in [docs/rebuild.md](docs/rebuild.md).
 
 ## Limits
 
