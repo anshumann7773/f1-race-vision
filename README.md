@@ -2,11 +2,9 @@
 
 **[Try it in your browser](https://anshumann7773.github.io/f1-race-vision/)**
 
-Take a Formula 1 car apart, then win a real race with it. The page starts with a 3D car whose parts you can try out one by one, and ends in a simulator that shows what another pit stop would have changed in any race of 2025 and 2026. Behind it are models trained on past races and an air flow calculated for this exact car. Everything runs in your browser.
+Take a Formula 1 car apart, then win a real race with it. The page starts with a 3D car whose parts you can try out one by one, and ends in a simulator that shows what another pit stop would have changed in a real race of 2025 or 2026. Behind it are models trained on past races and an air flow calculated for this exact car. Everything runs in your browser.
 
 ![Driving, taking the car apart, blowing smoke over it, moving its wings, braking and using the battery](docs/opening.webp)
-
-![The car in its own wind: smoke that follows the pointer](docs/car.jpg)
 
 ![Drawing a wing into the wind tunnel](docs/tunnel.jpg)
 
@@ -18,50 +16,33 @@ A safety car on lap 14 ruins the real strategy: Hamilton's chance of winning fal
 
 The circuits are drawn in 3D with their real rises and falls (2.4 times higher than in reality, so that you can see them). The land between is filled in from the heights of the road. You can also ride along behind your driver.
 
-![Behind Lewis Hamilton in Spa-Francorchamps](docs/behind.jpg)
-
 **Show me how**, beside the simulator, works the controls for you in about a minute.
 
-- **The car, part by part:** hold smoke into the wind, flatten the wings, look under the floor, brake from 320 to 80 km/h until the discs glow, spend the battery, wear out the tyres and follow another car.
+**The car**
+
+- **Part by part:** hold smoke into the wind, flatten the wings, look under the floor, brake from 320 to 80 km/h until the discs glow, spend the battery, wear out the tyres and follow another car.
 - **Wind tunnel:** draw any shape, or your name, and a flow simulation on the graphics chip shows the air around it, with drag and downforce.
 - **The undercut in slow motion:** choose the gap and how soon the rival answers. The seconds come from the tyre model of the chosen circuit.
-- **Strategy:** drag pit stops, change tyres, or let it look for the best strategy. A link always leads back to exactly the race you set up. You can also take over a race in the middle, with the real gaps and tyres of that lap.
-- **What if:** send out a safety car on any lap or start from another place. A chart shows, lap by lap, where your strategy gains and loses against the real one.
-- **Race it live:** you are the pit wall. The race runs, and you decide when to stop and for which tyres. A link challenges a friend to the same race with the same luck.
-- **Race of the day:** everybody gets the same race, driver and luck until midnight (UTC). The first try counts, and the result can be shared.
+
+**The race**
+
+- **Strategy:** drag pit stops, change tyres, send out a safety car, start from another place, or let it look for the best strategy. You can also take over in the middle of a race, with the real gaps and tyres of that lap. A link leads back to exactly the race you set up.
+- **Race it live:** you are the pit wall and decide when to stop and for which tyres. A link challenges a friend to the same race with the same luck, and one race a day is the same for everybody.
 - **When to stop:** a map of one or two stops for every order of tyres and laps all through the race, each raced 240 times. It shows how wide the window for a stop is.
-- **When an undercut works:** all 484 real ones since 2023 in one picture, by the gap and by how soon the car ahead answered, with a chance for any duel you set up. In the live race, the radio uses the same model to say when to attack and when to answer.
-- **Whose strategy worked:** every real strategy of a race, raced again 2,000 times with the safety cars that really came, against the strategies the others used.
-- **What decides at a circuit:** how fast each tyre wears there, what a stop costs, how hard it is to overtake and how often the safety car comes, against the rest of the season.
-- **Save a video:** a square film of your race for posting, made in the browser.
-- **Race:** how each driver's chance of winning changed, lap by lap, worked out without knowing the end.
-- **Reasons:** what spoke for or against a driver before the start. The ranking model adds up its features, so its opinion can be taken apart exactly.
-- **Title fight:** each driver's chance of becoming champion after every race of the season.
-- **Rewrite the season:** all results of a year in one table. Change any of them, leave out a race or count by older points rules, and see who becomes champion. In 2025, one better result in any of 16 races would have made Verstappen champion.
-- **Camera:** finds the cars in a photo, a video or your webcam, names the teams and times them at a line. The running order goes into the winning chances.
-- **Questions:** a small vision-language model answers questions about the picture and reads car numbers. It runs on your own device, like everything else here.
+- **When an undercut works:** all 484 real ones since 2023, by the gap and by how soon the car ahead answered, with a chance for any duel you set up.
+- **Afterwards:** how each driver's chance of winning changed lap by lap, what spoke for or against a driver before the start, and what every real strategy was worth.
 
-All races of 2025 and 2026 are included.
+**The season**
 
-![The undercut in slow motion, with two cars](docs/trick.jpg)
+- **Title fight:** each driver's chance of becoming champion after every race.
+- **Rewrite the season:** change any result, leave out a race or count by older points rules, and see who becomes champion. In 2025, one better result in any of 16 races would have made Verstappen champion.
 
-![A live race from the pit wall](docs/live.jpg)
+**The camera**
 
-![The map of pit stops for Lewis Hamilton in Spa-Francorchamps](docs/map.jpg)
+- **Teams and times:** finds the cars in a photo, a video or your webcam, names the teams and times them at a line. The running order goes into the winning chances.
+- **Questions:** a small vision-language model answers questions about the picture and reads car numbers, on your own device.
 
-![Tyre wear in Spa-Francorchamps, and the circuit against the others](docs/circuit.jpg)
-
-![Why the model preferred Antonelli](docs/why.jpg)
-
-![Every undercut since 2023 by gap and answer](docs/undercut.jpg)
-
-![What every strategy was worth in Spa-Francorchamps](docs/calls.jpg)
-
-![How the title fight of 2026 went](docs/title.jpg)
-
-![All results of 2026 in one table, ready to be changed](docs/rewrite.jpg)
-
-![Chances of winning during the race](docs/race.jpg)
+The simulator has every race of 2025 and 2026 except Miami 2025, because OpenF1 only has the second half of that race.
 
 ![The camera names two Aston Martins and a Haas](docs/camera.jpg)
 
@@ -173,11 +154,15 @@ python tools/build_title.py         # the title fight
 python tools/build_season.py        # all results, for rewriting the season
 python tools/build_circuits.py      # what sets the circuits apart
 python tools/build_calls.py         # what every real strategy was worth, about 20 minutes
+python tools/build_undercut.py      # every undercut since 2023
+python tools/build_proof.py         # the test results the website shows
 node tools/car_triangles.mjs data/air   # the 3D car as triangles, needs Playwright and the local server on port 8123
 python tools/air.py data/air        # the air around the car, needs numba, about an hour
 node tools/side_view.mjs            # the two cars of the slow-motion undercut
 python -m vision.photos             # free photos from Wikimedia Commons, slow because downloads are limited
 python -m vision.learn              # teaches the camera the teams, about ten minutes
+python tools/build_samples.py       # the sample photos and the page with their credits
+python tools/check_standings.py     # can the camera tell team mates apart over a race?
 python -m vision.watch race.mp4     # the camera without the browser
 ```
 
