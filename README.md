@@ -45,7 +45,7 @@ Every race was predicted by models that had learned only from earlier races. The
 | Later champion, after every race since 2023, error | **0.51** | 0.57 (points only) |
 | Team in a photo, by a photographer it never saw, 122 photos | **96%** | |
 
-The model does not pick more winners than "pole position wins". It knows better how sure to be. The 96% is a first estimate, because there are only 8 to 13 photos per team. What didn't work, the ranges and the camera tests in detail are in [docs/results.md](docs/results.md).
+The model does not pick more winners than "pole position wins". Its better error comes almost only from 2023, when one driver won nearly everything: that season brings 86% of the gain. In the 71 races since then it is level with the simple rule (1.32 against 1.37, which can be luck). The 96% is a first estimate, because there are only 8 to 13 photos per team. What didn't work, the ranges and the camera tests in detail are in [docs/results.md](docs/results.md).
 
 ## How it works
 

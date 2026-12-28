@@ -105,7 +105,7 @@ export async function showProof(tip) {
   const honest = claim(
     "When it says 40%, it means 40%",
     `A forecast is honest if drivers with a 40% chance win about four times in ten. These are ${p.before.races} races since 2023. The pale bars show how far a dot may lie off by luck, and all but one stay inside.`,
-    `Picking only the favourite is no better than picking pole position: the favourite won ${pc(model.favourite_won)} of the races, pole ${pc(grid.favourite_won)}. In ${p.before.races - apart.races} of the ${p.before.races} races they were the same driver. In the other ${apart.races}, the favourite won ${apart.favourite_won} and pole won ${apart.pole_won}. The gain is in knowing how sure to be. The error is ${model.log_loss.toFixed(2)}, against ${grid.log_loss.toFixed(2)} for chances by starting place (log loss, lower is better). Most of that gain comes from the seasons 2023 and 2024.`,
+    `Picking only the favourite is no better than picking pole position: the favourite won ${pc(model.favourite_won)} of the races, pole ${pc(grid.favourite_won)}. In ${p.before.races - apart.races} of the ${p.before.races} races they were the same driver. In the other ${apart.races}, the favourite won ${apart.favourite_won} and pole won ${apart.pole_won}. The gain is in knowing how sure to be. The error is ${model.log_loss.toFixed(2)}, against ${grid.log_loss.toFixed(2)} for chances by starting place (log loss, lower is better). But 86% of that gain comes from 2023, when Verstappen won 19 of 22 races. In the 71 races since then, the difference is so small that it can be luck.`,
   );
   honest.classList.add("square");
   drawCalibration(honest, p.before.calibration, tip);

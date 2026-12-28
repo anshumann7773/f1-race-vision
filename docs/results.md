@@ -9,7 +9,7 @@ Every race was predicted by models that had learned only from earlier races. The
 | Ranking model | **1.13** | 58% |
 | Chances by starting place | 1.39 | 60% |
 
-The model does not pick more winners than "pole position wins". It knows better how sure to be. In 61 of the 93 races its favourite was on pole anyway. In the other 32, the favourite won 10 and pole won 12, which is too close to call. Most of the gain comes from 2023 and 2024. The settings of the model were checked again on 2014 to 2022 with 16 other choices, and none was clearly better.
+The model does not pick more winners than "pole position wins". Over all 93 races it knew better how sure to be. In 61 of the 93 races its favourite was on pole anyway. In the other 32, the favourite won 10 and pole won 12, which is too close to call. But 86% of the gain comes from 2023, when Verstappen won 19 of 22 races. In the 71 races since 2024 the error is 1.32 against 1.37, a gain that can be luck (0.05, 95% range -0.12 to 0.23), and pole won 42 of them against 35 for the favourite. The settings of the model were checked again on 2014 to 2022 with 16 other choices, and none was clearly better.
 
 The long runs from practice and the sprints were tested as an extra hint, corrected for tyre, tyre age and session ([race/practice.py](../race/practice.py)). On 81 races the error went from 1.21 to 1.20 and the favourite won 53% instead of 54%. That can be luck (95% range of the gain: -0.02 to 0.03), so practice is not part of the model.
 
