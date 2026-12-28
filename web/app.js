@@ -65,9 +65,17 @@ import("./world.js")
     setSpace();
   });
 
-// The menu goes away while reading on and comes back on the way up.
+// The menu goes away while reading on and comes back on the way up. It marks the part being read.
 {
-  const bar = document.querySelector(".top");
+  const bar = document.querySelector(".top"),
+    links = [...bar.querySelectorAll('nav a[href^="#"]')],
+    parts = links.map((a) => document.getElementById(a.hash.slice(1)));
+  const mark = () => {
+    const now = parts.findLastIndex((p) => p.getBoundingClientRect().top < innerHeight / 2);
+    links.forEach((a, i) => a.toggleAttribute("aria-current", i === now));
+  };
+  addEventListener("scroll", mark, { passive: true });
+  mark();
   let last = scrollY;
   addEventListener(
     "scroll",

@@ -1,0 +1,235 @@
+/* The look, taken from the car's own livery: wide lettering and two slanted stripes.
+   The chosen driver's team colour (--glow, set by app.js) is the light in the room.
+   Loaded after style.css and inside.css. */
+
+:root {
+  --lean: -16deg;
+}
+::selection {
+  background: var(--ink);
+  color: var(--night);
+}
+
+/* --- Lettering --- */
+h1,
+h2,
+.brand {
+  font-stretch: 125%;
+}
+h2 {
+  font-weight: 700;
+}
+#start h1,
+.words h2,
+.tunnel-head h2 {
+  font-stretch: 125%;
+  font-weight: 720;
+}
+#start h1 {
+  max-width: 17ch;
+  font-size: clamp(2.5rem, 5.4vw, 6rem);
+}
+.tunnel-head h2 {
+  max-width: 20ch;
+}
+
+/* --- A headline and its text stay together --- */
+.heading,
+.tunnel-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+.intro h2 {
+  font-size: clamp(1.5rem, 1.85vw, 2rem);
+}
+
+/* headlines that sit above their text need less room above them, so the controls stay on screen */
+.tunnel {
+  padding-top: clamp(56px, 4.4vw, 80px);
+}
+.tunnel-head {
+  margin-bottom: 28px;
+}
+.camera.band {
+  padding-top: clamp(56px, 4.4vw, 80px);
+}
+
+/* --- Two stripes beside the name --- */
+.brand::before {
+  content: "";
+  display: inline-block;
+  width: 11px;
+  height: 0.82em;
+  margin-right: 9px;
+  border-inline: 4px solid var(--glow);
+  transform: skewX(var(--lean));
+}
+
+/* --- Where you are --- */
+.top nav a {
+  position: relative;
+}
+.top nav a[aria-current] {
+  color: #fff;
+}
+.top nav a[aria-current]::after,
+.rail a[aria-current]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -3px;
+  width: 22px;
+  height: 4px;
+  background: var(--glow);
+  transform: skewX(var(--lean));
+}
+.rail a {
+  position: relative;
+}
+.rail a[aria-current] {
+  box-shadow: inset 0 1px #303236;
+}
+.rail a[aria-current]::after {
+  top: -1.5px;
+  bottom: auto;
+}
+.rail a:not(:first-child)[aria-current]::after {
+  left: clamp(8px, 1.1vw, 18px);
+}
+.top.over {
+  background: rgb(8 9 11 / 0.82);
+  backdrop-filter: blur(14px);
+}
+
+/* --- Slanted buttons: the main action, and whichever choice is on --- */
+.hold,
+.go,
+.tools button.strong,
+.view-tools .strong,
+.choose button,
+.switch button,
+.toggle[aria-pressed="true"] {
+  position: relative;
+  isolation: isolate;
+}
+.hold,
+.hold:hover,
+.go,
+.go:hover,
+.hold.held,
+#boost.held,
+.tools button.strong,
+.tools button.strong:hover:not(:disabled),
+.view-tools .strong,
+.view-tools .strong:hover,
+.choose button[aria-pressed="true"],
+.switch button[aria-pressed="true"],
+.toggle[aria-pressed="true"] {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+.hold::before,
+.go::before,
+.tools button.strong::before,
+.view-tools .strong::before,
+.choose button[aria-pressed="true"]::before,
+.switch button[aria-pressed="true"]::before,
+.toggle[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 3px;
+  background: var(--ink);
+  transform: skewX(var(--lean));
+}
+.hold:hover::before,
+.go:hover::before,
+.tools button.strong:hover:not(:disabled)::before,
+.view-tools .strong:hover::before {
+  background: #fff;
+}
+.hold.held::before {
+  background: #ff7a2a;
+}
+#boost.held::before {
+  background: #6f9bff;
+}
+.choose button[aria-pressed="true"]::before {
+  box-shadow: inset 0 -3px var(--t, transparent);
+}
+.switch button[aria-pressed="true"]::before {
+  inset: 0 1px;
+  background: var(--night-3);
+}
+
+/* --- The simulator --- */
+.stage {
+  background:
+    radial-gradient(ellipse 52% 56% at 54% 40%, color-mix(in srgb, var(--glow) 17%, transparent), transparent 100%),
+    radial-gradient(ellipse 60% 70% at 52% 42%, #14161a, var(--night) 100%);
+}
+.choices,
+.tower {
+  border-color: rgb(255 255 255 / 0.1);
+  border-radius: 10px;
+  background: rgb(14 16 19 / 0.72);
+  backdrop-filter: blur(14px);
+}
+/* sharing is not editing the race, so it is quieter */
+.tools #share,
+.tools #film-it {
+  border-color: transparent;
+  color: var(--night-quiet);
+}
+.tools #share:hover,
+.tools #film-it:hover {
+  color: #fff;
+}
+/* the answer is the biggest thing on the screen */
+.figure {
+  font-size: clamp(3.6rem, 5.4vw, 5.2rem);
+  font-stretch: 125%;
+  font-weight: 760;
+  color: color-mix(in srgb, var(--glow) 55%, #fff);
+}
+.duel-says strong,
+.meter > b,
+.gauge b,
+.numbers .big b,
+.speedo b {
+  font-stretch: 125%;
+  font-weight: 700;
+}
+
+/* --- The rest of the page is lit from above by the same colour --- */
+.night,
+.outcome,
+.camera,
+.proof,
+.parts {
+  background-image: radial-gradient(
+    ellipse 55% 360px at 18% 0,
+    color-mix(in srgb, var(--glow) 9%, transparent),
+    transparent
+  );
+}
+.tabs button[aria-pressed="true"] {
+  box-shadow: inset 0 -3px var(--glow);
+}
+
+/* --- Narrow windows --- */
+@media (max-width: 620px) {
+  h1,
+  h2,
+  #start h1,
+  .words h2,
+  .tunnel-head h2 {
+    font-stretch: 112%;
+  }
+  .figure {
+    font-size: 3.2rem;
+  }
+}
