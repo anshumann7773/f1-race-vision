@@ -107,4 +107,4 @@ The code is under the [MIT licence](LICENSE). Some things in this repository bel
 
 Not connected to Formula 1, the FIA or any team.
 
-By Anshuman Chavan, developed with an AI coding assistant.
+By Anshuman Chavan. Built with help from AI tools.
